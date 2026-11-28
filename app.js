@@ -742,22 +742,6 @@
       if (accessPanelEl) {
         accessPanelEl.classList.add("hidden");
       }
-      const copyPwdBtnEl = emailBoxEl.querySelector('[data-role="copy-password-btn"]');
-      if (copyPwdBtnEl) {
-        copyPwdBtnEl.textContent = "Salin Kata Laluan";
-        copyPwdBtnEl.classList.remove(
-          "border-emerald-600",
-          "bg-emerald-600",
-          "text-white",
-          "hover:bg-emerald-700"
-        );
-        copyPwdBtnEl.classList.add(
-          "border-slate-300",
-          "bg-white",
-          "text-slate-700",
-          "hover:bg-slate-100"
-        );
-      }
     }
   }
 
@@ -964,7 +948,7 @@
       const preCopyNotice = document.createElement("p");
       preCopyNotice.setAttribute("data-role", "pre-copy-notice");
       preCopyNotice.className = "mt-3 rounded-lg border border-blue-200 bg-blue-50/90 px-3 py-2 text-xs font-medium leading-relaxed text-blue-800";
-      preCopyNotice.textContent = "Makluman: Sila klik butang \"Salin Emel\" di atas untuk menyalin alamat emel anda serta memaparkan kata laluan lalai dan pautan terus ke laman log masuk emel @melaka.my.";
+      preCopyNotice.textContent = "Makluman: Sila klik butang \"Salin Emel\" di atas untuk menyalin alamat emel dan kata laluan lalai secara automatik ke papan keratan serta memaparkan pautan log masuk emel @melaka.my.";
       emailBox.appendChild(preCopyNotice);
 
       const loginAccessPanel = document.createElement("div");
@@ -973,37 +957,8 @@
 
       const accessHeading = document.createElement("p");
       accessHeading.className = "text-xs font-semibold text-emerald-900";
-      accessHeading.textContent = "Emel & Kata Laluan Lalai berjaya disalin! Sila teruskan log masuk ke akaun emel @melaka.my anda:";
+      accessHeading.textContent = "Maklumat emel & kata laluan lalai telah disalin secara automatik. Sila semak (tampal / paste) maklumat daripada salinan papan keratan yang telah dibuat untuk log masuk:";
       loginAccessPanel.appendChild(accessHeading);
-
-      const passwordRow = document.createElement("div");
-      passwordRow.className = "mt-2 flex flex-col gap-2 rounded-lg border border-emerald-200 bg-white px-3 py-2 sm:flex-row sm:items-center sm:justify-between";
-
-      const passwordInfo = document.createElement("p");
-      passwordInfo.className = "text-xs font-medium text-slate-700";
-      passwordInfo.appendChild(document.createTextNode("Kata Laluan Lalai: "));
-
-      const passwordCode = document.createElement("span");
-      passwordCode.className = "font-mono text-sm font-bold text-slate-900";
-      passwordCode.textContent = DEFAULT_EMAIL_PASSWORD;
-      passwordInfo.appendChild(passwordCode);
-      passwordRow.appendChild(passwordInfo);
-
-      const copyPwdBtn = document.createElement("button");
-      copyPwdBtn.type = "button";
-      copyPwdBtn.setAttribute("data-role", "copy-password-btn");
-      copyPwdBtn.className = "min-h-[36px] shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500";
-      copyPwdBtn.textContent = "Salin Kata Laluan";
-      copyPwdBtn.addEventListener("click", async function () {
-        const copiedPwd = await writeTextToClipboard(DEFAULT_EMAIL_PASSWORD);
-        if (copiedPwd) {
-          copyPwdBtn.textContent = "Kata Laluan Disalin";
-          copyPwdBtn.classList.remove("border-slate-300", "bg-white", "text-slate-700", "hover:bg-slate-100");
-          copyPwdBtn.classList.add("border-emerald-600", "bg-emerald-600", "text-white", "hover:bg-emerald-700");
-        }
-      });
-      passwordRow.appendChild(copyPwdBtn);
-      loginAccessPanel.appendChild(passwordRow);
 
       const loginLinkBtn = document.createElement("a");
       loginLinkBtn.href = EMAIL_LOGIN_URL;
@@ -1145,7 +1100,7 @@
         showAlertBox(
           dom.searchFeedback,
           "info",
-          "Carian berjaya. Klik butang \"Salin Emel\" untuk memaparkan serta menyalin alamat emel penuh dan kata laluan lalai anda."
+          "Carian berjaya. Klik butang \"Salin Emel\" untuk menyalin alamat emel penuh dan kata laluan lalai secara automatik ke papan keratan."
         );
       }
     } catch (err) {
