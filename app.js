@@ -3,7 +3,7 @@
 
   const EMAIL_DOMAIN = "@melaka.my";
   const EMAIL_LOGIN_URL = "https://email.melaka.my/auth/login.html";
-  const DEFAULT_EMAIL_PASSWORD = "Email@26";
+  const TURNSTILE_VERIFY_ENDPOINT = "/api/verify-turnstile";
   const SEKOLAH_CACHE_TTL_MS = 30 * 60 * 1000;
   const STATS_CACHE_TTL_MS = 2 * 60 * 1000;
 
@@ -69,11 +69,12 @@
     dom.btnAdminLogout = document.getElementById("btnAdminLogout");
     dom.adminLoginModal = document.getElementById("adminLoginModal");
     dom.btnCloseAdminModal = document.getElementById("btnCloseAdminModal");
-    dom.adminLoginForm = document.getElementById("adminLoginForm");
-    dom.adminLoginEmail = document.getElementById("adminLoginEmail");
-    dom.adminLoginPassword = document.getElementById("adminLoginPassword");
-    dom.btnSubmitAdminLogin = document.getElementById("btnSubmitAdminLogin");
-    dom.adminLoginFeedback = document.getElementById("adminLoginFeedback");
+    dom.adminLoginFormMount = document.getElementById("adminLoginFormMount");
+    dom.adminLoginForm = null;
+    dom.adminLoginEmail = null;
+    dom.adminLoginPassword = null;
+    dom.btnSubmitAdminLogin = null;
+    dom.adminLoginFeedback = null;
 
     dom.adminWorkspaceSection = document.getElementById("adminWorkspaceSection");
     dom.importCsvInput = document.getElementById("importCsvInput");
@@ -198,6 +199,43 @@
         window.clearInterval(timer);
       }
     }, 250);
+  }
+
+  async function verifyTurnstileServerSide(token, signal) {
+    let response;
+    try {
+      response = await window.fetch(TURNSTILE_VERIFY_ENDPOINT, {
+        method: "POST",
+        cache: "no-store",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({ token: token }),
+        signal: signal
+      });
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        throw err;
+      }
+      throw new Error("Gagal menyambung ke pelayan pengesahan keselamatan (CAPTCHA).");
+    }
+
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch (_) {
+      throw new Error("Respons pengesahan keselamatan pelayan tidak sah.");
+    }
+
+    if (!response.ok || !payload || payload.ok !== true) {
+      const msg = payload && typeof payload.error === "string"
+        ? payload.error
+        : "Pengesahan keselamatan (CAPTCHA) gagal. Sila cuba semula.";
+      throw new Error(msg);
+    }
+
+    return true;
   }
 
   function clearElementChildren(el) {
@@ -660,8 +698,7 @@
       return false;
     }
 
-    const clipboardPayload = "Emel @melaka.my: " + emailText + "\nKatalaluan Default: " + DEFAULT_EMAIL_PASSWORD;
-    const copied = await writeTextToClipboard(clipboardPayload);
+    const copied = await writeTextToClipboard(emailText);
     if (!copied) {
       showAlertBox(dom.searchFeedback, "warning", "Tidak dapat menyalin secara automatik. Sila salin alamat emel secara manual.");
       return false;
@@ -680,7 +717,7 @@
     }
 
     if (buttonEl) {
-      buttonEl.textContent = "Emel & Kata Laluan Disalin";
+      buttonEl.textContent = "Emel Disalin";
       buttonEl.classList.remove(
         "border-slate-300",
         "bg-white",
@@ -781,10 +818,7 @@
       record.tarikh_maklum = updated.tarikh_maklum || null;
       record.updated_at = updated.updated_at || new Date().toISOString();
 
-      if (window.RealtimeSync && typeof window.RealtimeSync.trackRecord === "function") {
-        window.RealtimeSync.trackRecord("meldotmy_pengguna", record);
-      }
-
+      
       updateResultCardStatusUI(record, checkboxEl, cardStatusBadgeEl, cardTimestampEl, copyBtnEl);
 
       const cache = window.IDBCache || window.cacheService;
@@ -948,7 +982,7 @@
       const preCopyNotice = document.createElement("p");
       preCopyNotice.setAttribute("data-role", "pre-copy-notice");
       preCopyNotice.className = "mt-3 rounded-lg border border-blue-200 bg-blue-50/90 px-3 py-2 text-xs font-medium leading-relaxed text-blue-800";
-      preCopyNotice.textContent = "Makluman: Sila klik butang \"Salin Emel\" di atas untuk menyalin alamat emel dan kata laluan lalai secara automatik ke papan keratan serta memaparkan pautan log masuk emel @melaka.my.";
+      preCopyNotice.textContent = "Makluman: Sila klik butang \"Salin Emel\" di atas untuk menyalin alamat emel rasmi penuh ke papan keratan serta memaparkan pautan log masuk emel @melaka.my.";
       emailBox.appendChild(preCopyNotice);
 
       const loginAccessPanel = document.createElement("div");
@@ -957,7 +991,7 @@
 
       const accessHeading = document.createElement("p");
       accessHeading.className = "text-xs font-semibold text-emerald-900";
-      accessHeading.textContent = "Maklumat emel & kata laluan lalai telah disalin secara automatik. Sila semak (tampal / paste) maklumat daripada salinan papan keratan yang telah dibuat untuk log masuk:";
+      accessHeading.textContent = "Alamat emel rasmi @melaka.my telah disalin ke papan keratan. Sila tampal (paste) alamat emel tersebut dan gunakan kata laluan yang dibekalkan oleh pentadbir sekolah/unit untuk log masuk:";
       loginAccessPanel.appendChild(accessHeading);
 
       const loginLinkBtn = document.createElement("a");
@@ -1066,6 +1100,12 @@
 
     try {
       await window.ENV_READY;
+      if (!silentRefresh && turnstileSiteKey) {
+        await verifyTurnstileServerSide(state.turnstileToken, controller.signal);
+        if (controller.signal.aborted) {
+          return;
+        }
+      }
       const supabase = await window.getSupabaseClient();
 
       let query = supabase.rpc("meldotmy_cari_pengguna", {
@@ -1100,7 +1140,7 @@
         showAlertBox(
           dom.searchFeedback,
           "info",
-          "Carian berjaya. Klik butang \"Salin Emel\" untuk menyalin alamat emel penuh dan kata laluan lalai secara automatik ke papan keratan."
+          "Carian berjaya. Klik butang \"Salin Emel\" untuk menyalin alamat emel rasmi penuh ke papan keratan."
         );
       }
     } catch (err) {
@@ -1149,43 +1189,7 @@
     }
   }
 
-  function handleRealtimePenggunaChange(changeEvent) {
-    if (!changeEvent || !changeEvent.newRecord) {
-      return;
-    }
-    const incoming = changeEvent.newRecord;
-    if (state.adminUser && window.AdminDrilldown && typeof window.AdminDrilldown.refreshIfOpen === "function") {
-      window.AdminDrilldown.refreshIfOpen().catch(function () {});
-    }
-    if (!state.searchResults || state.searchResults.length === 0) {
-      return;
-    }
-
-    let matched = false;
-    for (let i = 0; i < state.searchResults.length; i += 1) {
-      if (String(state.searchResults[i].id) === String(incoming.id)) {
-        state.searchResults[i].sudah_maklum = Boolean(incoming.sudah_maklum);
-        state.searchResults[i].tarikh_maklum = incoming.tarikh_maklum || null;
-        state.searchResults[i].updated_at = incoming.updated_at || state.searchResults[i].updated_at;
-        matched = true;
-
-        if (dom.resultsContainer) {
-          const cardEl = dom.resultsContainer.querySelector('[data-record-id="' + String(incoming.id) + '"]');
-          if (cardEl) {
-            const cb = cardEl.querySelector('[data-role="confirm-checkbox"]');
-            const badge = cardEl.querySelector('[data-role="status-badge"]');
-            const ts = cardEl.querySelector('[data-role="timestamp-text"]');
-            const copyBtnEl = cardEl.querySelector('[data-role="copy-email-btn"]');
-            updateResultCardStatusUI(state.searchResults[i], cb, badge, ts, copyBtnEl);
-          }
-        }
-      }
-    }
-
-    if (matched) {
-      loadDashboardStats(false).catch(function () {});
-    }
-  }
+  
 
   function updateMigrationProgressUI(progressInfo) {
     if (!dom.migrationProgressWrap || !dom.migrationProgressBar || !dom.migrationProgressText) {
@@ -1365,10 +1369,95 @@
     }
   }
 
+  function unmountAdminLoginForm() {
+    if (dom.adminLoginFormMount) {
+      clearElementChildren(dom.adminLoginFormMount);
+    }
+    dom.adminLoginForm = null;
+    dom.adminLoginEmail = null;
+    dom.adminLoginPassword = null;
+    dom.btnSubmitAdminLogin = null;
+    dom.adminLoginFeedback = null;
+  }
+
+  function mountAdminLoginForm() {
+    if (!dom.adminLoginFormMount) {
+      return;
+    }
+    unmountAdminLoginForm();
+
+    const form = document.createElement("form");
+    form.id = "adminLoginForm";
+    form.className = "space-y-4";
+    form.setAttribute("novalidate", "");
+
+    const emailWrap = document.createElement("div");
+    const emailLabel = document.createElement("label");
+    emailLabel.setAttribute("for", "adminLoginEmail");
+    emailLabel.className = "block text-xs font-semibold text-slate-700 sm:text-sm";
+    emailLabel.textContent = "Emel Pentadbir";
+    emailWrap.appendChild(emailLabel);
+
+    const emailInput = document.createElement("input");
+    emailInput.id = "adminLoginEmail";
+    emailInput.name = "email";
+    emailInput.type = "email";
+    emailInput.required = true;
+    emailInput.autocomplete = "username";
+    emailInput.placeholder = "admin@melaka.my";
+    emailInput.className = "mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
+    emailWrap.appendChild(emailInput);
+    form.appendChild(emailWrap);
+
+    const passWrap = document.createElement("div");
+    const passLabel = document.createElement("label");
+    passLabel.setAttribute("for", "adminLoginPassword");
+    passLabel.className = "block text-xs font-semibold text-slate-700 sm:text-sm";
+    passLabel.textContent = "Kata Laluan";
+    passWrap.appendChild(passLabel);
+
+    const passInput = document.createElement("input");
+    passInput.id = "adminLoginPassword";
+    passInput.name = "password";
+    passInput.type = "password";
+    passInput.required = true;
+    passInput.autocomplete = "current-password";
+    passInput.placeholder = "Masukkan kata laluan";
+    passInput.className = "mt-1.5 min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
+    passWrap.appendChild(passInput);
+    form.appendChild(passWrap);
+
+    const feedbackDiv = document.createElement("div");
+    feedbackDiv.id = "adminLoginFeedback";
+    feedbackDiv.className = "hidden";
+    feedbackDiv.setAttribute("aria-live", "polite");
+    form.appendChild(feedbackDiv);
+
+    const actionsDiv = document.createElement("div");
+    actionsDiv.className = "flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:justify-end";
+    const submitBtn = document.createElement("button");
+    submitBtn.id = "btnSubmitAdminLogin";
+    submitBtn.type = "submit";
+    submitBtn.className = "min-h-[44px] w-full rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 sm:w-auto";
+    submitBtn.textContent = "Log Masuk Admin";
+    actionsDiv.appendChild(submitBtn);
+    form.appendChild(actionsDiv);
+
+    form.addEventListener("submit", handleAdminLoginSubmit);
+    dom.adminLoginFormMount.appendChild(form);
+
+    dom.adminLoginForm = form;
+    dom.adminLoginEmail = emailInput;
+    dom.adminLoginPassword = passInput;
+    dom.btnSubmitAdminLogin = submitBtn;
+    dom.adminLoginFeedback = feedbackDiv;
+  }
+
   function openAdminLoginModal() {
     if (!dom.adminLoginModal) {
       return;
     }
+    mountAdminLoginForm();
     showAlertBox(dom.adminLoginFeedback, "", "");
     dom.adminLoginModal.classList.remove("hidden");
     if (dom.adminLoginEmail) {
@@ -1381,10 +1470,7 @@
       return;
     }
     dom.adminLoginModal.classList.add("hidden");
-    if (dom.adminLoginPassword) {
-      dom.adminLoginPassword.value = "";
-    }
-    showAlertBox(dom.adminLoginFeedback, "", "");
+    unmountAdminLoginForm();
   }
 
   async function handleAdminLoginSubmit(event) {
@@ -1730,9 +1816,7 @@
       });
     }
 
-    if (dom.adminLoginForm) {
-      dom.adminLoginForm.addEventListener("submit", handleAdminLoginSubmit);
-    }
+    
 
     if (dom.btnAdminLogout) {
       dom.btnAdminLogout.addEventListener("click", handleAdminLogoutClick);
@@ -1789,8 +1873,7 @@
 
       if (window.RealtimeSync && typeof window.RealtimeSync.init === "function") {
         window.RealtimeSync.init({
-          onPenggunaChange: handleRealtimePenggunaChange,
-          onSekolahChange: function () {
+            onSekolahChange: function () {
             loadSchools(true).catch(function () {});
             loadDashboardStats(true).catch(function () {});
           },

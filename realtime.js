@@ -2,7 +2,7 @@
   "use strict";
 
   const CHANNEL_NAME = "meldotmy-public-sync";
-  const TARGET_TABLES = Object.freeze(["meldotmy_pengguna", "meldotmy_sekolah"]);
+  const TARGET_TABLES = Object.freeze(["meldotmy_sekolah"]);
   const MAX_TRACKED_RECORDS = 500;
 
   let supabaseRef = null;
@@ -214,6 +214,11 @@
         setStatus("connecting");
 
         const channel = supabaseRef.channel(CHANNEL_NAME);
+        const activeSchema = window.__ENV &&
+          typeof window.__ENV.SUPABASE_SCHEMA === "string" &&
+          window.__ENV.SUPABASE_SCHEMA.trim() !== ""
+          ? window.__ENV.SUPABASE_SCHEMA.trim()
+          : "public";
 
         for (let i = 0; i < TARGET_TABLES.length; i += 1) {
           const tableName = TARGET_TABLES[i];
@@ -221,7 +226,7 @@
             "postgres_changes",
             {
               event: "*",
-              schema: "public",
+              schema: activeSchema,
               table: tableName
             },
             function (payload) {

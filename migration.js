@@ -4,7 +4,7 @@
   const APP_IDENTIFIER = "meldotmy-portal";
   const SCHEMA_VERSION = "1.0";
   const EXPORT_PAGE_SIZE = 1000;
-  const IMPORT_BATCH_SIZE = 500;
+  const IMPORT_BATCH_SIZE = 400;
 
   const DEFAULT_TABLE_ORDER = Object.freeze([
     "meldotmy_sekolah",
@@ -71,7 +71,7 @@
     }
   }
 
-  async function discoverRuntimeSchema(env, signal) {
+  function buildSchemaMap() {
     const resolved = {};
     const tableNames = Object.keys(DECLARATIVE_SCHEMA);
     for (let i = 0; i < tableNames.length; i += 1) {
@@ -86,73 +86,6 @@
         foreign_keys: base.foreign_keys.slice()
       };
     }
-
-    try {
-      const response = await window.fetch(env.SUPABASE_URL.replace(/\/+$/, "") + "/rest/v1/", {
-        method: "GET",
-        headers: {
-          "Accept": "application/openapi+json",
-          "apikey": env.SUPABASE_ANON_KEY,
-          "Authorization": "Bearer " + env.SUPABASE_ANON_KEY
-        },
-        signal: signal
-      });
-
-      if (!response.ok) {
-        return resolved;
-      }
-
-      const spec = await response.json();
-      const definitions = spec && spec.definitions ? spec.definitions : null;
-      if (!definitions || typeof definitions !== "object") {
-        return resolved;
-      }
-
-      for (let i = 0; i < tableNames.length; i += 1) {
-        const tName = tableNames[i];
-        const def = definitions[tName];
-        if (!def || !def.properties || typeof def.properties !== "object") {
-          continue;
-        }
-
-        const propKeys = Object.keys(def.properties);
-        const requiredSet = new Set(Array.isArray(def.required) ? def.required : []);
-        const current = resolved[tName];
-        const detectedHeaders = [];
-        const detectedOptional = [];
-
-        for (let j = 0; j < propKeys.length; j += 1) {
-          const col = propKeys[j];
-          const propMeta = def.properties[col] || {};
-          const desc = typeof propMeta.description === "string" ? propMeta.description : "";
-          if (desc.indexOf("<pk/>") !== -1) {
-            current.primary_key = col;
-          }
-          const isAutoOrDefault = col === current.primary_key ||
-            col === "created_at" ||
-            col === "updated_at" ||
-            col === "sudah_maklum" ||
-            col === "tarikh_maklum" ||
-            typeof propMeta.default !== "undefined";
-
-          if (requiredSet.has(col) && !isAutoOrDefault) {
-            detectedHeaders.push(col);
-          } else {
-            detectedOptional.push(col);
-          }
-        }
-
-        if (detectedHeaders.length > 0) {
-          current.headers = detectedHeaders;
-          current.optional_headers = detectedOptional;
-        }
-      }
-    } catch (err) {
-      if (err && err.name === "AbortError") {
-        throw err;
-      }
-    }
-
     return resolved;
   }
 
@@ -164,11 +97,11 @@
     while (true) {
       throwIfAborted(signal);
 
-      let query = supabase
-        .from(tableMeta.table_name)
-        .select("*", totalEstimated === null ? { count: "exact" } : undefined)
-        .order(tableMeta.primary_key, { ascending: true })
-        .range(offset, offset + EXPORT_PAGE_SIZE - 1);
+      let query = supabase.rpc("meldotmy_export_json_page", {
+        p_table: tableMeta.table_name,
+        p_limit: EXPORT_PAGE_SIZE,
+        p_offset: offset
+      });
 
       if (signal && typeof query.abortSignal === "function") {
         query = query.abortSignal(signal);
@@ -179,11 +112,12 @@
         throw new Error("Gagal membaca jadual " + tableMeta.table_name + ": " + result.error.message);
       }
 
-      if (totalEstimated === null && typeof result.count === "number") {
-        totalEstimated = result.count;
+      const payload = result.data && typeof result.data === "object" ? result.data : {};
+      if (totalEstimated === null && typeof payload.total_count === "number") {
+        totalEstimated = payload.total_count;
       }
 
-      const batch = Array.isArray(result.data) ? result.data : [];
+      const batch = Array.isArray(payload.rows) ? payload.rows : [];
       for (let i = 0; i < batch.length; i += 1) {
         rows.push(batch[i]);
       }
@@ -259,10 +193,10 @@
 
     try {
       emitProgress(onProgress, "export", "Mengesahkan kelayakan Super Admin & konfigurasi pangkalan data...", 5);
-      const env = await window.ENV_READY;
+      await window.ENV_READY;
       await ensureSuperAdminAuthorized();
       const supabase = await window.getSupabaseClient();
-      const schemaMap = await discoverRuntimeSchema(env, controller.signal);
+      const schemaMap = buildSchemaMap();
 
       const tableOrder = DEFAULT_TABLE_ORDER.slice();
       const exportedTables = {};
@@ -490,22 +424,10 @@
       throwIfAborted(signal);
 
       const chunk = rows.slice(offset, offset + IMPORT_BATCH_SIZE);
-      let allHavePk = true;
-      for (let i = 0; i < chunk.length; i += 1) {
-        if (chunk[i][meta.primary_key] === undefined || chunk[i][meta.primary_key] === null) {
-          allHavePk = false;
-          break;
-        }
-      }
-
-      const conflictTarget = allHavePk ? meta.primary_key : (meta.unique_key || meta.primary_key);
-
-      let query = supabase
-        .from(meta.table_name)
-        .upsert(chunk, {
-          onConflict: conflictTarget,
-          ignoreDuplicates: false
-        });
+      let query = supabase.rpc("meldotmy_import_json_batch", {
+        p_table: meta.table_name,
+        p_rows: chunk
+      });
 
       if (signal && typeof query.abortSignal === "function") {
         query = query.abortSignal(signal);
