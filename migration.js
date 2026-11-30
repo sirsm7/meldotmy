@@ -487,10 +487,10 @@
         throw new Error("Sintaks fail JSON rosak atau tidak dapat dihuraikan.");
       }
 
-      const env = await window.ENV_READY;
+      await window.ENV_READY;
       await ensureSuperAdminAuthorized();
       const supabase = await window.getSupabaseClient();
-      const schemaMap = await discoverRuntimeSchema(env, controller.signal);
+      const schemaMap = buildSchemaMap();
 
       emitProgress(onProgress, "import", "Mengesahkan skema, kekangan & integriti rujukan...", 12);
       const validated = validateAndNormalizeBackup(parsedJson, schemaMap);
