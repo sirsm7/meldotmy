@@ -82,6 +82,7 @@
 
     const supabaseUrl = typeof payload.SUPABASE_URL === "string" ? payload.SUPABASE_URL.trim() : "";
     const supabaseAnonKey = typeof payload.SUPABASE_ANON_KEY === "string" ? payload.SUPABASE_ANON_KEY.trim() : "";
+    const supabaseSchema = typeof payload.SUPABASE_SCHEMA === "string" ? payload.SUPABASE_SCHEMA.trim() : "";
     const gasEndpointUrl = typeof payload.GAS_ENDPOINT_URL === "string" ? payload.GAS_ENDPOINT_URL.trim() : "";
     const turnstileSiteKey = typeof payload.TURNSTILE_SITE_KEY === "string" ? payload.TURNSTILE_SITE_KEY.trim() : "";
 
@@ -93,6 +94,10 @@
       SUPABASE_URL: supabaseUrl,
       SUPABASE_ANON_KEY: supabaseAnonKey
     };
+
+    if (supabaseSchema) {
+      frozenEnv.SUPABASE_SCHEMA = supabaseSchema;
+    }
 
     if (gasEndpointUrl) {
       frozenEnv.GAS_ENDPOINT_URL = gasEndpointUrl;
@@ -117,18 +122,22 @@
     if (!window.supabase || typeof window.supabase.createClient !== "function") {
       throw new Error("Pustaka klien Supabase tidak dimuatkan.");
     }
+    const clientOptions = {
+      auth: {
+        persistSession: true,
+        autoRefreshToken: true,
+        detectSessionInUrl: false,
+        storageKey: AUTH_STORAGE_KEY,
+        storage: createSafeAuthStorage()
+      }
+    };
+    if (env.SUPABASE_SCHEMA) {
+      clientOptions.db = { schema: env.SUPABASE_SCHEMA };
+    }
     supabaseClientInstance = window.supabase.createClient(
       env.SUPABASE_URL,
       env.SUPABASE_ANON_KEY,
-      {
-        auth: {
-          persistSession: true,
-          autoRefreshToken: true,
-          detectSessionInUrl: false,
-          storageKey: AUTH_STORAGE_KEY,
-          storage: createSafeAuthStorage()
-        }
-      }
+      clientOptions
     );
     window._supabase = supabaseClientInstance;
     return supabaseClientInstance;
