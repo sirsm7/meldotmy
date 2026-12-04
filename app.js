@@ -121,6 +121,13 @@
     return uname ? uname + EMAIL_DOMAIN : "";
   }
 
+  function buildDelimaEmail(record) {
+    if (record && typeof record.emel_delima === "string" && record.emel_delima.indexOf("@") !== -1) {
+      return record.emel_delima.trim().toLowerCase();
+    }
+    return "";
+  }
+
   function maskEmail(rawEmail) {
     const emailStr = String(rawEmail || "").trim().toLowerCase();
     if (!emailStr || emailStr.indexOf("@") === -1) {
@@ -782,6 +789,44 @@
     }
   }
 
+  async function copyDelimaEmailToClipboard(record, buttonEl, emailValueEl) {
+    const delimaText = buildDelimaEmail(record);
+    if (!delimaText) {
+      return false;
+    }
+
+    const copied = await writeTextToClipboard(delimaText);
+    if (!copied) {
+      showAlertBox(dom.searchFeedback, "warning", "Tidak dapat menyalin secara automatik. Sila salin alamat emel DELIMa secara manual.");
+      return false;
+    }
+
+    if (record) {
+      record._delimaEmailRevealed = true;
+    }
+    if (emailValueEl) {
+      emailValueEl.textContent = delimaText;
+    }
+    if (buttonEl) {
+      buttonEl.textContent = "Emel DELIMa Disalin";
+      buttonEl.classList.remove(
+        "border-teal-300",
+        "bg-white",
+        "text-teal-800",
+        "hover:bg-teal-100",
+        "focus:ring-teal-500"
+      );
+      buttonEl.classList.add(
+        "border-teal-600",
+        "bg-teal-600",
+        "text-white",
+        "hover:bg-teal-700",
+        "focus:ring-teal-500"
+      );
+    }
+    return true;
+  }
+
   async function handleConfirmationToggle(record, checkboxEl, cardStatusBadgeEl, cardTimestampEl, copyBtnEl) {
     const recordId = record && record.id;
     const activeIc = sanitizeNoKp(state.activeSearchNoKp);
@@ -1004,6 +1049,84 @@
 
       emailBox.appendChild(loginAccessPanel);
       card.appendChild(emailBox);
+
+      const rawDelimaEmail = buildDelimaEmail(record);
+      const delimaStatus = String(record.status_padanan_delima || "TIADA").toUpperCase();
+      const delimaBox = document.createElement("div");
+      delimaBox.setAttribute("data-role", "delima-email-box");
+
+      if (rawDelimaEmail) {
+        delimaBox.className = "mt-3 rounded-xl border border-teal-200 bg-teal-50/50 p-4";
+
+        const delimaLabel = document.createElement("p");
+        delimaLabel.className = "text-xs font-semibold uppercase tracking-wide text-teal-800";
+        delimaLabel.textContent = "Alamat Emel DELIMa (Padanan Rekod Harian)";
+        delimaBox.appendChild(delimaLabel);
+
+        const delimaActionRow = document.createElement("div");
+        delimaActionRow.className = "mt-2 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between";
+
+        const delimaValueWrap = document.createElement("div");
+        delimaValueWrap.className = "min-w-0";
+
+        const delimaValue = document.createElement("p");
+        delimaValue.className = "break-all font-mono text-sm font-bold text-teal-800 sm:text-base";
+        delimaValue.textContent = record._delimaEmailRevealed ? rawDelimaEmail : maskEmail(rawDelimaEmail);
+        delimaValueWrap.appendChild(delimaValue);
+
+        const delimaSub = document.createElement("p");
+        delimaSub.className = "mt-0.5 text-xs text-slate-600";
+        if (delimaStatus === "PINDAH_SEKOLAH") {
+          delimaSub.textContent = record.sekolah_delima
+            ? "Status padanan: Padanan nama unik (Sekolah rekod DELIMa: " + String(record.sekolah_delima) + ")"
+            : "Status padanan: Padanan nama unik rentas sekolah";
+        } else {
+          delimaSub.textContent = "Status padanan: Padanan nama & sekolah disahkan";
+        }
+        delimaValueWrap.appendChild(delimaSub);
+
+        delimaActionRow.appendChild(delimaValueWrap);
+
+        const copyDelimaBtn = document.createElement("button");
+        copyDelimaBtn.type = "button";
+        copyDelimaBtn.setAttribute("data-role", "copy-delima-btn");
+        copyDelimaBtn.className = record._delimaEmailRevealed
+          ? "min-h-[44px] shrink-0 rounded-xl border border-teal-600 bg-teal-600 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-teal-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
+          : "min-h-[44px] shrink-0 rounded-xl border border-teal-300 bg-white px-4 py-2 text-xs font-semibold text-teal-800 shadow-xs transition hover:bg-teal-100 focus:outline-none focus:ring-2 focus:ring-teal-500";
+        copyDelimaBtn.textContent = record._delimaEmailRevealed ? "Emel DELIMa Disalin" : "Salin Emel DELIMa";
+        copyDelimaBtn.addEventListener("click", function () {
+          copyDelimaEmailToClipboard(record, copyDelimaBtn, delimaValue);
+        });
+        delimaActionRow.appendChild(copyDelimaBtn);
+
+        delimaBox.appendChild(delimaActionRow);
+      } else if (delimaStatus === "NAMA_BERTINDIH") {
+        delimaBox.className = "mt-3 rounded-xl border border-rose-200 bg-rose-50/70 p-4";
+
+        const delimaLabel = document.createElement("p");
+        delimaLabel.className = "text-xs font-semibold uppercase tracking-wide text-rose-800";
+        delimaLabel.textContent = "Alamat Emel DELIMa";
+        delimaBox.appendChild(delimaLabel);
+
+        const delimaNotice = document.createElement("p");
+        delimaNotice.className = "mt-1.5 text-xs font-medium leading-relaxed text-rose-800";
+        delimaNotice.textContent = "Padanan nama penuh bertindih dengan rekod di sekolah lain. Atas faktor keselamatan privasi, sila hubungi pentadbir sekolah atau Helpdesk untuk pengesahan ID DELIMa anda.";
+        delimaBox.appendChild(delimaNotice);
+      } else {
+        delimaBox.className = "mt-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4";
+
+        const delimaLabel = document.createElement("p");
+        delimaLabel.className = "text-xs font-semibold uppercase tracking-wide text-slate-500";
+        delimaLabel.textContent = "Alamat Emel DELIMa";
+        delimaBox.appendChild(delimaLabel);
+
+        const delimaNotice = document.createElement("p");
+        delimaNotice.className = "mt-1 text-xs text-slate-600";
+        delimaNotice.textContent = "Tiada padanan rekod emel DELIMa ditemui dalam salinan harian semasa.";
+        delimaBox.appendChild(delimaNotice);
+      }
+
+      card.appendChild(delimaBox);
 
       const confirmWrap = document.createElement("div");
       confirmWrap.className = "mt-4 border-t border-slate-100 pt-4";

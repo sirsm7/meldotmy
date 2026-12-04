@@ -78,6 +78,13 @@
     return uname ? uname + EMAIL_DOMAIN : "-";
   }
 
+  function buildDelimaEmail(row) {
+    if (row && typeof row.emel_delima === "string" && row.emel_delima.indexOf("@") !== -1) {
+      return row.emel_delima.trim().toLowerCase();
+    }
+    return "";
+  }
+
   function maskNoKp(rawKp) {
     const cleaned = String(rawKp || "").trim();
     if (!cleaned || cleaned === "-") {
@@ -445,12 +452,16 @@
       const kpStr = maskNoKp(u.no_kp);
       const userStr = String(u.username || "").toUpperCase();
       const roleStr = String(u.jenis_id || "").toUpperCase();
+      const delimaStr = String(u.emel_delima || "").toUpperCase();
+      const delimaSchoolStr = String(u.sekolah_delima || "").toUpperCase();
       if (
         idStr.indexOf(q) !== -1 ||
         nameStr.indexOf(q) !== -1 ||
         kpStr.indexOf(q) !== -1 ||
         userStr.indexOf(q) !== -1 ||
-        roleStr.indexOf(q) !== -1
+        roleStr.indexOf(q) !== -1 ||
+        delimaStr.indexOf(q) !== -1 ||
+        delimaSchoolStr.indexOf(q) !== -1
       ) {
         filtered.push(u);
       }
@@ -478,7 +489,7 @@
       dom.scopeBanner.classList.add("hidden");
     }
     if (dom.searchInput) {
-      dom.searchInput.placeholder = "Cari ID, nama penuh, No. KP, atau username...";
+      dom.searchInput.placeholder = "Cari ID, nama penuh, No. KP, username, atau emel DELIMa...";
     }
 
     const rows = getFilteredUsers();
@@ -511,6 +522,7 @@
       { text: "Nama Penuh", cls: "px-3.5 py-3 font-semibold" },
       { text: "No. KP", cls: "px-3.5 py-3 font-semibold" },
       { text: "Username & Emel", cls: "px-3.5 py-3 font-semibold" },
+      { text: "Emel DELIMa", cls: "px-3.5 py-3 font-semibold" },
       { text: "Kategori", cls: "px-3.5 py-3 font-semibold" },
       { text: "Status / Tarikh", cls: "px-3.5 py-3 font-semibold" }
     ];
@@ -564,6 +576,37 @@
       unameSub.textContent = "Username: " + (rec.username || "-");
       tdEmail.appendChild(unameSub);
       tr.appendChild(tdEmail);
+
+      const tdDelima = document.createElement("td");
+      tdDelima.className = "min-w-[210px] px-3.5 py-3";
+      const delimaEmail = buildDelimaEmail(rec);
+      const delimaStatus = String(rec.status_padanan_delima || "TIADA").toUpperCase();
+      if (delimaEmail) {
+        const delimaMain = document.createElement("p");
+        delimaMain.className = "font-mono text-xs font-semibold text-teal-700";
+        delimaMain.textContent = delimaEmail;
+        tdDelima.appendChild(delimaMain);
+
+        if (delimaStatus === "PINDAH_SEKOLAH") {
+          const pindahBadge = document.createElement("span");
+          pindahBadge.className = "mt-1 inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800";
+          pindahBadge.textContent = rec.sekolah_delima
+            ? "Pindah Sekolah: " + String(rec.sekolah_delima)
+            : "Padanan Nama Unik (Pindah Sekolah)";
+          tdDelima.appendChild(pindahBadge);
+        }
+      } else if (delimaStatus === "NAMA_BERTINDIH") {
+        const dupBadge = document.createElement("span");
+        dupBadge.className = "inline-flex items-center rounded-md border border-rose-200 bg-rose-50 px-2 py-0.5 text-[11px] font-semibold text-rose-700";
+        dupBadge.textContent = "Nama Bertindih (Perlu Semakan)";
+        tdDelima.appendChild(dupBadge);
+      } else {
+        const emptyDelima = document.createElement("span");
+        emptyDelima.className = "text-xs text-slate-400";
+        emptyDelima.textContent = "Tiada padanan";
+        tdDelima.appendChild(emptyDelima);
+      }
+      tr.appendChild(tdDelima);
 
       const tdRole = document.createElement("td");
       tdRole.className = "whitespace-nowrap px-3.5 py-3";
