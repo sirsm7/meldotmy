@@ -489,7 +489,7 @@
       dom.scopeBanner.classList.add("hidden");
     }
     if (dom.searchInput) {
-      dom.searchInput.placeholder = "Cari ID, nama penuh, No. KP, username, atau emel DELIMa...";
+      dom.searchInput.placeholder = "Cari ID, nama penuh, No. KP, username, emel atau sekolah DELIMa...";
     }
 
     const rows = getFilteredUsers();
@@ -587,13 +587,19 @@
         delimaMain.textContent = delimaEmail;
         tdDelima.appendChild(delimaMain);
 
+        const delimaSchoolName = rec.sekolah_delima ? String(rec.sekolah_delima).trim() : "";
         if (delimaStatus === "PINDAH_SEKOLAH") {
           const pindahBadge = document.createElement("span");
           pindahBadge.className = "mt-1 inline-flex items-center rounded-md border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-800";
-          pindahBadge.textContent = rec.sekolah_delima
-            ? "Pindah Sekolah: " + String(rec.sekolah_delima)
+          pindahBadge.textContent = delimaSchoolName
+            ? "Pindah Sekolah: " + delimaSchoolName
             : "Padanan Nama Unik (Pindah Sekolah)";
           tdDelima.appendChild(pindahBadge);
+        } else if (delimaSchoolName) {
+          const delimaSchoolSub = document.createElement("p");
+          delimaSchoolSub.className = "mt-0.5 text-[11px] text-slate-600";
+          delimaSchoolSub.textContent = "Sekolah DELIMa: " + delimaSchoolName;
+          tdDelima.appendChild(delimaSchoolSub);
         }
       } else if (delimaStatus === "NAMA_BERTINDIH") {
         const dupBadge = document.createElement("span");

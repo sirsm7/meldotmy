@@ -1074,14 +1074,17 @@
         delimaValue.textContent = record._delimaEmailRevealed ? rawDelimaEmail : maskEmail(rawDelimaEmail);
         delimaValueWrap.appendChild(delimaValue);
 
+        const delimaSchoolName = record.sekolah_delima ? String(record.sekolah_delima).trim() : "";
         const delimaSub = document.createElement("p");
         delimaSub.className = "mt-0.5 text-xs text-slate-600";
         if (delimaStatus === "PINDAH_SEKOLAH") {
-          delimaSub.textContent = record.sekolah_delima
-            ? "Status padanan: Padanan nama unik (Sekolah rekod DELIMa: " + String(record.sekolah_delima) + ")"
+          delimaSub.textContent = delimaSchoolName
+            ? "Status padanan: Padanan nama unik (Sekolah rekod DELIMa: " + delimaSchoolName + ")"
             : "Status padanan: Padanan nama unik rentas sekolah";
         } else {
-          delimaSub.textContent = "Status padanan: Padanan nama & sekolah disahkan";
+          delimaSub.textContent = delimaSchoolName
+            ? "Status padanan: Padanan nama & sekolah disahkan (Sekolah rekod DELIMa: " + delimaSchoolName + ")"
+            : "Status padanan: Padanan nama & sekolah disahkan";
         }
         delimaValueWrap.appendChild(delimaSub);
 
