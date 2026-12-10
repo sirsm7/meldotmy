@@ -12,6 +12,8 @@
     draftEdits: new Map(),
     searchQuery: "",
     filterMode: "all",
+    delimaSchools: [],
+    delimaSchoolsByName: new Map(),
     previewItems: [],
     previewMode: "",
     bulkTextValue: "",
@@ -142,6 +144,8 @@
     state.draftEdits = new Map();
     state.searchQuery = "";
     state.filterMode = "all";
+    state.delimaSchools = [];
+    state.delimaSchoolsByName = new Map();
     state.previewItems = [];
     state.previewMode = "";
     state.bulkTextValue = "";
@@ -266,7 +270,7 @@
       return;
     }
     const lines = [
-      "nama_sekolah,jumlah_pengguna,jumlah_guru,jumlah_pelajar,sudah_maklum,belum_maklum"
+      "nama_sekolah,jumlah_pengguna,jumlah_guru,jumlah_pelajar,sudah_maklum,belum_maklum,status_padanan_delima,sekolah_delima_cadangan,bilangan_padanan_delima"
     ];
     for (let i = 0; i < state.schools.length; i += 1) {
       const s = state.schools[i];
@@ -276,7 +280,10 @@
         String(Number(s.jumlah_guru || 0)),
         String(Number(s.jumlah_pelajar || 0)),
         String(Number(s.sudah_maklum || 0)),
-        String(Number(s.belum_maklum || 0))
+        String(Number(s.belum_maklum || 0)),
+        escapeCsvCell(s.status_padanan_delima || "TIADA_PADANAN"),
+        escapeCsvCell(s.sekolah_delima_cadangan || ""),
+        String(Number(s.bilangan_padanan_delima || 0))
       ].join(","));
     }
     const stamp = new Date().toISOString().slice(0, 10);
@@ -351,6 +358,56 @@
     return orphans;
   }
 
+  function getDelimaSuggestionSchools() {
+    const suggestions = [];
+    for (let i = 0; i < state.schools.length; i += 1) {
+      const s = state.schools[i];
+      const status = String(s.status_padanan_delima || "").toUpperCase();
+      const candidate = normalizeSchoolName(s.sekolah_delima_cadangan).toUpperCase();
+      if (status === "CADANGAN_DELIMA" && candidate && candidate !== s.nama_sekolah) {
+        suggestions.push(s);
+      }
+    }
+    return suggestions;
+  }
+
+  function applyAllDelimaSuggestionsToDraft() {
+    const suggestions = getDelimaSuggestionSchools();
+    let appliedCount = 0;
+    for (let i = 0; i < suggestions.length; i += 1) {
+      const s = suggestions[i];
+      const candidate = normalizeSchoolName(s.sekolah_delima_cadangan).toUpperCase();
+      if (candidate && candidate !== s.nama_sekolah) {
+        state.draftEdits.set(s.nama_sekolah, candidate);
+        appliedCount += 1;
+      }
+    }
+    return appliedCount;
+  }
+
+  function getCombinedSchoolOptions() {
+    const seen = new Set();
+    const list = [];
+    for (let i = 0; i < state.schools.length; i += 1) {
+      const name = normalizeSchoolName(state.schools[i].nama_sekolah).toUpperCase();
+      if (name && !seen.has(name)) {
+        seen.add(name);
+        list.push(name);
+      }
+    }
+    for (let i = 0; i < state.delimaSchools.length; i += 1) {
+      const dName = normalizeSchoolName(state.delimaSchools[i].nama_sekolah).toUpperCase();
+      if (dName && !seen.has(dName)) {
+        seen.add(dName);
+        list.push(dName);
+      }
+    }
+    list.sort(function (a, b) {
+      return a.localeCompare(b, "ms");
+    });
+    return list;
+  }
+
   function getFilteredSchools() {
     const query = String(state.searchQuery || "").trim().toUpperCase();
     const filtered = [];
@@ -359,6 +416,8 @@
       const totalUsers = Number(s.jumlah_pengguna || 0);
       const editedVal = getEditedValueForSchool(s.nama_sekolah);
       const isModified = normalizeSchoolName(editedVal) !== s.nama_sekolah;
+      const delimaStatus = String(s.status_padanan_delima || "TIADA_PADANAN").toUpperCase();
+      const delimaCandidate = normalizeSchoolName(s.sekolah_delima_cadangan).toUpperCase();
 
       if (state.filterMode === "with_users" && totalUsers === 0) {
         continue;
@@ -369,11 +428,24 @@
       if (state.filterMode === "modified" && !isModified) {
         continue;
       }
+      if (state.filterMode === "delima_mismatch" && delimaStatus !== "CADANGAN_DELIMA") {
+        continue;
+      }
+      if (state.filterMode === "delima_aligned" && delimaStatus !== "SELARAS") {
+        continue;
+      }
+      if (state.filterMode === "delima_unmatched" && delimaStatus !== "TIADA_PADANAN") {
+        continue;
+      }
 
       if (query) {
         const origUpper = s.nama_sekolah.toUpperCase();
         const editUpper = String(editedVal || "").toUpperCase();
-        if (origUpper.indexOf(query) === -1 && editUpper.indexOf(query) === -1) {
+        if (
+          origUpper.indexOf(query) === -1 &&
+          editUpper.indexOf(query) === -1 &&
+          delimaCandidate.indexOf(query) === -1
+        ) {
           continue;
         }
       }
@@ -1501,12 +1573,24 @@
 
   function renderTableTab(container) {
     const pendingMappings = getPendingTableMappings();
+    const delimaSuggestions = getDelimaSuggestionSchools();
+    let delimaAlignedCount = 0;
+    let delimaUnmatchedCount = 0;
+    for (let i = 0; i < state.schools.length; i += 1) {
+      const st = String(state.schools[i].status_padanan_delima || "TIADA_PADANAN").toUpperCase();
+      if (st === "SELARAS") {
+        delimaAlignedCount += 1;
+      } else if (st !== "CADANGAN_DELIMA") {
+        delimaUnmatchedCount += 1;
+      }
+    }
 
     const datalist = document.createElement("datalist");
     datalist.id = "schoolManagerExistingList";
-    for (let i = 0; i < state.schools.length; i += 1) {
+    const combinedOptions = getCombinedSchoolOptions();
+    for (let i = 0; i < combinedOptions.length; i += 1) {
       const opt = document.createElement("option");
-      opt.value = state.schools[i].nama_sekolah;
+      opt.value = combinedOptions[i];
       datalist.appendChild(opt);
     }
     container.appendChild(datalist);
@@ -1519,7 +1603,7 @@
     const searchInput = document.createElement("input");
     searchInput.type = "search";
     searchInput.value = state.searchQuery;
-    searchInput.placeholder = "Cari nama sekolah untuk semak atau sunting...";
+    searchInput.placeholder = "Cari nama sekolah semasa atau cadangan DELIMa...";
     searchInput.className = "min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
     searchInput.addEventListener("input", function () {
       state.searchQuery = searchInput.value || "";
@@ -1537,6 +1621,9 @@
     filterSelect.className = "min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none sm:text-sm";
     const filterOptions = [
       { value: "all", label: "Semua Sekolah (" + formatNumber(state.schools.length) + ")" },
+      { value: "delima_mismatch", label: "Belum Selaras DELIMa (" + formatNumber(delimaSuggestions.length) + ")" },
+      { value: "delima_aligned", label: "Selaras DELIMa (" + formatNumber(delimaAlignedCount) + ")" },
+      { value: "delima_unmatched", label: "Tiada Padanan DELIMa (" + formatNumber(delimaUnmatchedCount) + ")" },
       { value: "with_users", label: "Mempunyai Pengguna (> 0)" },
       { value: "orphan", label: "Sekolah Kosong (0 Pengguna)" },
       { value: "modified", label: "Draf Diubahsuai (" + formatNumber(pendingMappings.length) + ")" }
@@ -1625,6 +1712,10 @@
         const normalizedDraft = normalizeSchoolName(currentDraft);
         const isChanged = normalizedDraft !== "" && normalizedDraft !== origName;
         const isMerge = isChanged && state.schoolsByName.has(normalizedDraft);
+        const delimaStatus = String(item.status_padanan_delima || "TIADA_PADANAN").toUpperCase();
+        const delimaCandidate = normalizeSchoolName(item.sekolah_delima_cadangan).toUpperCase();
+        const delimaMatchedIds = Number(item.bilangan_padanan_delima || 0);
+        const hasDelimaSuggestion = delimaStatus === "CADANGAN_DELIMA" && delimaCandidate !== "" && delimaCandidate !== origName;
 
         const tr = document.createElement("tr");
         tr.className = isChanged ? "bg-blue-50/40" : "hover:bg-slate-50/80";
@@ -1651,6 +1742,30 @@
         clickHint.className = "mt-0.5 text-[11px] text-slate-500";
         clickHint.textContent = "Klik nama sekolah untuk tanda & pindah pemilik ID";
         tdOrig.appendChild(clickHint);
+
+        const delimaBadgeWrap = document.createElement("div");
+        delimaBadgeWrap.className = "mt-1.5 flex flex-wrap items-center gap-1.5";
+        if (delimaStatus === "SELARAS") {
+          const alignedPill = document.createElement("span");
+          alignedPill.className = "inline-flex items-center rounded-md border border-teal-200 bg-teal-50 px-2 py-0.5 text-[11px] font-semibold text-teal-800";
+          alignedPill.textContent = delimaMatchedIds > 0
+            ? "Selaras DELIMa (" + formatNumber(delimaMatchedIds) + " ID)"
+            : "Selaras DELIMa";
+          delimaBadgeWrap.appendChild(alignedPill);
+        } else if (hasDelimaSuggestion) {
+          const suggestPill = document.createElement("span");
+          suggestPill.className = "inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-semibold text-amber-900";
+          suggestPill.textContent = delimaMatchedIds > 0
+            ? "Cadangan DELIMa: " + delimaCandidate + " (" + formatNumber(delimaMatchedIds) + " ID)"
+            : "Cadangan DELIMa: " + delimaCandidate;
+          delimaBadgeWrap.appendChild(suggestPill);
+        } else {
+          const noDelimaPill = document.createElement("span");
+          noDelimaPill.className = "inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-medium text-slate-500";
+          noDelimaPill.textContent = "Tiada Padanan DELIMa";
+          delimaBadgeWrap.appendChild(noDelimaPill);
+        }
+        tdOrig.appendChild(delimaBadgeWrap);
 
         if (totalUsers === 0) {
           const orphanPill = document.createElement("span");
@@ -1713,18 +1828,38 @@
               updateTableActionBar();
             });
             tdAction.appendChild(revertBtn);
-          } else if (totalUsers === 0) {
-            const delBtn = document.createElement("button");
-            delBtn.type = "button";
-            delBtn.disabled = state.isSubmitting;
-            delBtn.className = "min-h-[36px] rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100";
-            delBtn.textContent = "Padam Kosong";
-            delBtn.addEventListener("click", function () {
-              state.previewMode = "delete_orphans";
-              state.previewItems = [{ nama_lama: origName, nama_baharu: "", action_type: "PADAM", affected_users: 0 }];
-              renderWorkspace();
-            });
-            tdAction.appendChild(delBtn);
+          } else if (hasDelimaSuggestion || totalUsers === 0) {
+            const actionGroup = document.createElement("div");
+            actionGroup.className = "inline-flex flex-wrap items-center justify-end gap-1.5";
+            if (hasDelimaSuggestion) {
+              const useDelimaBtn = document.createElement("button");
+              useDelimaBtn.type = "button";
+              useDelimaBtn.disabled = state.isSubmitting;
+              useDelimaBtn.className = "min-h-[36px] rounded-lg border border-teal-300 bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-800 hover:bg-teal-100";
+              useDelimaBtn.textContent = "Guna Nama DELIMa";
+              useDelimaBtn.addEventListener("click", function () {
+                editInput.value = delimaCandidate;
+                state.draftEdits.set(origName, delimaCandidate);
+                tr.className = "bg-blue-50/40";
+                refreshRowBadge();
+                updateTableActionBar();
+              });
+              actionGroup.appendChild(useDelimaBtn);
+            }
+            if (totalUsers === 0) {
+              const delBtn = document.createElement("button");
+              delBtn.type = "button";
+              delBtn.disabled = state.isSubmitting;
+              delBtn.className = "min-h-[36px] rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-100";
+              delBtn.textContent = "Padam Kosong";
+              delBtn.addEventListener("click", function () {
+                state.previewMode = "delete_orphans";
+                state.previewItems = [{ nama_lama: origName, nama_baharu: "", action_type: "PADAM", affected_users: 0 }];
+                renderWorkspace();
+              });
+              actionGroup.appendChild(delBtn);
+            }
+            tdAction.appendChild(actionGroup);
           } else {
             const okSpan = document.createElement("span");
             okSpan.className = "text-xs text-slate-400";
@@ -1920,9 +2055,10 @@
   function renderUserSchoolTab(container) {
     const datalist = document.createElement("datalist");
     datalist.id = "schoolManagerUserTargetList";
-    for (let i = 0; i < state.schools.length; i += 1) {
+    const combinedOptions = getCombinedSchoolOptions();
+    for (let i = 0; i < combinedOptions.length; i += 1) {
       const opt = document.createElement("option");
-      opt.value = state.schools[i].nama_sekolah;
+      opt.value = combinedOptions[i];
       datalist.appendChild(opt);
     }
     container.appendChild(datalist);
@@ -2726,6 +2862,16 @@
     orphanBadge.textContent = "Kosong (0 Pengguna): " + formatNumber(orphans.length);
     badgesWrap.appendChild(orphanBadge);
 
+    const delimaSuggestions = getDelimaSuggestionSchools();
+    const delimaBadge = document.createElement("span");
+    delimaBadge.className = delimaSuggestions.length > 0
+      ? "inline-flex items-center rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-900"
+      : "inline-flex items-center rounded-full bg-teal-100 px-3 py-1 font-semibold text-teal-800";
+    delimaBadge.textContent = delimaSuggestions.length > 0
+      ? "Belum Selaras DELIMa: " + formatNumber(delimaSuggestions.length)
+      : "Selaras DELIMa";
+    badgesWrap.appendChild(delimaBadge);
+
     topBar.appendChild(badgesWrap);
 
     const toolsWrap = document.createElement("div");
@@ -2756,6 +2902,29 @@
     btnCsv.textContent = "Muat Turun CSV";
     btnCsv.addEventListener("click", exportSchoolsCsv);
     toolsWrap.appendChild(btnCsv);
+
+    if (delimaSuggestions.length > 0) {
+      const btnApplyDelima = document.createElement("button");
+      btnApplyDelima.type = "button";
+      btnApplyDelima.disabled = state.isSubmitting;
+      btnApplyDelima.className = "min-h-[38px] rounded-xl border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100";
+      btnApplyDelima.textContent = "Auto-Isi " + formatNumber(delimaSuggestions.length) + " Cadangan DELIMa";
+      btnApplyDelima.addEventListener("click", function () {
+        const applied = applyAllDelimaSuggestionsToDraft();
+        if (applied > 0) {
+          state.activeTab = "table";
+          state.previewMode = "bulk_rename";
+          state.previewItems = getPendingTableMappings();
+          renderWorkspace();
+          renderFeedback(
+            "info",
+            formatNumber(applied) + " cadangan nama sekolah DELIMa telah diisi ke dalam draf.",
+            ["Semak jadual pratonton di bawah dan klik 'Sahkan & Laksanakan Kemaskini Pukal' untuk menyimpan."]
+          );
+        }
+      });
+      toolsWrap.appendChild(btnApplyDelima);
+    }
 
     if (orphans.length > 0) {
       const btnDeleteAllOrphans = document.createElement("button");
@@ -2883,7 +3052,19 @@
         rpcCall = rpcCall.abortSignal(controller.signal);
       }
 
-      const response = await rpcCall;
+      let delimaRpcCall = supabase.rpc("meldotmy_admin_senarai_sekolah_delima");
+      if (typeof delimaRpcCall.abortSignal === "function") {
+        delimaRpcCall = delimaRpcCall.abortSignal(controller.signal);
+      }
+
+      const results = await Promise.all([
+        rpcCall,
+        delimaRpcCall.catch(function () {
+          return { data: [], error: null };
+        })
+      ]);
+      const response = results[0];
+      const delimaResponse = results[1];
       if (controller.signal.aborted) {
         return;
       }
@@ -2899,6 +3080,21 @@
           state.schoolsByName.set(String(rows[i].nama_sekolah), rows[i]);
         }
       }
+
+      const delimaRows = delimaResponse && !delimaResponse.error && Array.isArray(delimaResponse.data)
+        ? delimaResponse.data
+        : [];
+      state.delimaSchools = delimaRows;
+      state.delimaSchoolsByName = new Map();
+      for (let i = 0; i < delimaRows.length; i += 1) {
+        if (delimaRows[i] && delimaRows[i].nama_sekolah) {
+          const dKey = normalizeSchoolName(delimaRows[i].nama_sekolah).toUpperCase();
+          if (dKey) {
+            state.delimaSchoolsByName.set(dKey, delimaRows[i]);
+          }
+        }
+      }
+
       renderWorkspace();
     } catch (err) {
       if (err && err.name === "AbortError") {
