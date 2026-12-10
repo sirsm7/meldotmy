@@ -3058,8 +3058,8 @@
       }
 
       const results = await Promise.all([
-        rpcCall,
-        delimaRpcCall.catch(function () {
+        Promise.resolve(rpcCall),
+        Promise.resolve(delimaRpcCall).catch(function () {
           return { data: [], error: null };
         })
       ]);
