@@ -15,6 +15,13 @@
     previewItems: [],
     previewMode: "",
     bulkTextValue: "",
+    userSearchQuery: "",
+    userSearchResults: [],
+    selectedUserRecord: null,
+    userTargetSchool: "",
+    allowCreateNewSchool: false,
+    isSearchingUser: false,
+    userSearchAbortController: null,
     onSchoolsUpdated: null,
     activeAbortController: null
   };
@@ -100,8 +107,16 @@
     }
   }
 
+  function abortUserSearchRequest() {
+    if (state.userSearchAbortController) {
+      state.userSearchAbortController.abort();
+      state.userSearchAbortController = null;
+    }
+  }
+
   function resetAllState() {
     abortInFlightRequest();
+    abortUserSearchRequest();
     state.isLoading = false;
     state.isSubmitting = false;
     state.activeTab = "table";
@@ -113,6 +128,12 @@
     state.previewItems = [];
     state.previewMode = "";
     state.bulkTextValue = "";
+    state.userSearchQuery = "";
+    state.userSearchResults = [];
+    state.selectedUserRecord = null;
+    state.userTargetSchool = "";
+    state.allowCreateNewSchool = false;
+    state.isSearchingUser = false;
     renderFeedback("", "", []);
     if (dom.body) {
       clearChildren(dom.body);
@@ -575,6 +596,422 @@
       renderFeedback(
         "error",
         "Gagal memadam sekolah kosong.",
+        [err && err.message ? err.message : "Ralat pangkalan data."]
+      );
+    } finally {
+      state.isSubmitting = false;
+      renderWorkspace();
+    }
+  }
+
+  function maskNoKp(rawKp) {
+    const cleaned = String(rawKp || "").trim();
+    if (!cleaned || cleaned === "-") {
+      return "-";
+    }
+    if (cleaned.indexOf("*") !== -1) {
+      return cleaned;
+    }
+    const digits = cleaned.replace(/[^0-9]/g, "");
+    if (digits.length >= 6) {
+      return digits.slice(0, 6) + "******";
+    }
+    return "******";
+  }
+
+  function buildFullEmail(record) {
+    if (record && typeof record.emel === "string" && record.emel.indexOf("@") !== -1) {
+      return record.emel.trim().toLowerCase();
+    }
+    const uname = record && record.username ? String(record.username).trim().toLowerCase() : "";
+    return uname ? uname + "@melaka.my" : "-";
+  }
+
+  function selectUserForSchoolEdit(userRecord) {
+    state.selectedUserRecord = userRecord || null;
+    state.userTargetSchool = "";
+    state.allowCreateNewSchool = false;
+    renderWorkspace();
+  }
+
+  async function searchIndividualUsers(rawQuery) {
+    if (state.isSearchingUser) {
+      return;
+    }
+    const allowed = await verifyAdminSessionActive();
+    if (!allowed) {
+      return;
+    }
+
+    const trimmed = String(rawQuery || "").trim();
+    state.userSearchQuery = trimmed;
+
+    if (trimmed.length < 2) {
+      renderFeedback(
+        "warning",
+        "Kata kunci carian terlalu pendek.",
+        ["Sila masukkan sekurang-kurangnya 2 aksara (username, emel @melaka.my, No. KP atau nama penuh)."]
+      );
+      return;
+    }
+
+    abortUserSearchRequest();
+    const controller = new AbortController();
+    state.userSearchAbortController = controller;
+    state.isSearchingUser = true;
+    renderFeedback("", "", []);
+    renderWorkspace();
+
+    try {
+      await window.ENV_READY;
+      const supabase = await window.getSupabaseClient();
+
+      let rpcCall = supabase.rpc("meldotmy_admin_cari_pengguna_individu", {
+        p_query: trimmed
+      });
+      if (typeof rpcCall.abortSignal === "function") {
+        rpcCall = rpcCall.abortSignal(controller.signal);
+      }
+
+      const response = await rpcCall;
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (response.error) {
+        throw new Error(response.error.message);
+      }
+
+      const rows = Array.isArray(response.data) ? response.data : [];
+      state.userSearchResults = rows;
+      if (rows.length === 1) {
+        state.selectedUserRecord = rows[0];
+        state.userTargetSchool = "";
+        state.allowCreateNewSchool = false;
+      } else {
+        state.selectedUserRecord = null;
+        state.userTargetSchool = "";
+        state.allowCreateNewSchool = false;
+      }
+
+      if (rows.length === 0) {
+        renderFeedback(
+          "warning",
+          "Tiada pemilik ID emel ditemui bagi carian \"" + trimmed + "\".",
+          ["Sila semak semula ejaan username, alamat emel @melaka.my, No. KP atau nama penuh."]
+        );
+      }
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        return;
+      }
+      state.userSearchResults = [];
+      state.selectedUserRecord = null;
+      renderFeedback(
+        "error",
+        "Carian pemilik ID emel gagal.",
+        [err && err.message ? err.message : "Ralat pangkalan data."]
+      );
+    } finally {
+      if (state.userSearchAbortController === controller) {
+        state.userSearchAbortController = null;
+      }
+      state.isSearchingUser = false;
+      renderWorkspace();
+    }
+  }
+
+  async function executeUpdateUserSchoolRpc() {
+    if (state.isSubmitting || !state.selectedUserRecord) {
+      return;
+    }
+    const allowed = await verifyAdminSessionActive();
+    if (!allowed) {
+      return;
+    }
+
+    const targetRecord = state.selectedUserRecord;
+    const targetSchool = normalizeSchoolName(state.userTargetSchool).toUpperCase();
+    const currentSchool = normalizeSchoolName(targetRecord.nama_sekolah).toUpperCase();
+
+    if (!targetSchool) {
+      renderFeedback("warning", "Sila masukkan atau pilih nama sekolah baharu.", []);
+      return;
+    }
+    if (targetSchool === currentSchool) {
+      renderFeedback("warning", "Nama sekolah baharu sama dengan sekolah semasa pengguna.", []);
+      return;
+    }
+
+    const existsInOfficial = state.schoolsByName.has(targetSchool);
+    if (!existsInOfficial && !state.allowCreateNewSchool) {
+      renderFeedback(
+        "warning",
+        "Pengesahan sekolah baharu diperlukan.",
+        ["Sekolah \"" + targetSchool + "\" tiada dalam senarai rasmi. Sila tandakan kotak pengesahan pendaftaran sekolah baharu atau pilih daripada senarai sedia ada."]
+      );
+      return;
+    }
+
+    state.isSubmitting = true;
+    renderWorkspace();
+    renderFeedback("info", "Mengemas kini penetapan sekolah bagi pemilik ID emel...", []);
+
+    try {
+      await window.ENV_READY;
+      const supabase = await window.getSupabaseClient();
+      const response = await supabase.rpc("meldotmy_admin_kemaskini_sekolah_pengguna", {
+        p_pengguna_id: targetRecord.id,
+        p_nama_sekolah_baharu: targetSchool,
+        p_cipta_sekolah_baharu: Boolean(!existsInOfficial && state.allowCreateNewSchool)
+      });
+
+      if (response.error) {
+        throw new Error(response.error.message);
+      }
+
+      const resData = response.data && typeof response.data === "object" ? response.data : {};
+      const oldSchoolLabel = resData.nama_sekolah_lama || targetRecord.nama_sekolah || "-";
+      const newSchoolLabel = resData.nama_sekolah_baharu || targetSchool;
+
+      targetRecord.nama_sekolah = newSchoolLabel;
+      for (let i = 0; i < state.userSearchResults.length; i += 1) {
+        if (state.userSearchResults[i] && state.userSearchResults[i].id === targetRecord.id) {
+          state.userSearchResults[i].nama_sekolah = newSchoolLabel;
+        }
+      }
+
+      state.userTargetSchool = "";
+      state.allowCreateNewSchool = false;
+
+      await notifyExternalRefresh();
+      await loadSchoolsAudit(false);
+
+      const detailLines = [
+        "Pemilik ID: " + (targetRecord.nama_penuh || "-") + " (" + buildFullEmail(targetRecord) + ")",
+        "Sekolah asal: " + oldSchoolLabel,
+        "Sekolah baharu: " + newSchoolLabel
+      ];
+      if (resData.school_created) {
+        detailLines.push("Rekod sekolah baharu telah didaftarkan ke dalam jadual sekolah rasmi.");
+      }
+
+      renderFeedback(
+        "success",
+        "Penetapan sekolah pemilik ID emel berjaya dikemas kini.",
+        detailLines
+      );
+    } catch (err) {
+      renderFeedback(
+        "error",
+        "Gagal mengemas kini sekolah pemilik ID emel.",
+        [err && err.message ? err.message : "Ralat pangkalan data."]
+      );
+    } finally {
+      state.isSubmitting = false;
+      renderWorkspace();
+    }
+  }
+
+  function maskNoKp(rawKp) {
+    const cleaned = String(rawKp || "").trim();
+    if (!cleaned || cleaned === "-") {
+      return "-";
+    }
+    if (cleaned.indexOf("*") !== -1) {
+      return cleaned;
+    }
+    const digits = cleaned.replace(/[^0-9]/g, "");
+    if (digits.length >= 6) {
+      return digits.slice(0, 6) + "******";
+    }
+    return "******";
+  }
+
+  function buildFullEmail(record) {
+    if (record && typeof record.emel === "string" && record.emel.indexOf("@") !== -1) {
+      return record.emel.trim().toLowerCase();
+    }
+    const uname = record && record.username ? String(record.username).trim().toLowerCase() : "";
+    return uname ? uname + "@melaka.my" : "-";
+  }
+
+  function selectUserForSchoolEdit(userRecord) {
+    state.selectedUserRecord = userRecord || null;
+    state.userTargetSchool = "";
+    state.allowCreateNewSchool = false;
+    renderWorkspace();
+  }
+
+  async function searchIndividualUsers(rawQuery) {
+    if (state.isSearchingUser) {
+      return;
+    }
+    const allowed = await verifyAdminSessionActive();
+    if (!allowed) {
+      return;
+    }
+
+    const trimmed = String(rawQuery || "").trim();
+    state.userSearchQuery = trimmed;
+
+    if (trimmed.length < 2) {
+      renderFeedback(
+        "warning",
+        "Kata kunci carian terlalu pendek.",
+        ["Sila masukkan sekurang-kurangnya 2 aksara (username, emel @melaka.my, No. KP atau nama penuh)."]
+      );
+      return;
+    }
+
+    abortUserSearchRequest();
+    const controller = new AbortController();
+    state.userSearchAbortController = controller;
+    state.isSearchingUser = true;
+    renderFeedback("", "", []);
+    renderWorkspace();
+
+    try {
+      await window.ENV_READY;
+      const supabase = await window.getSupabaseClient();
+
+      let rpcCall = supabase.rpc("meldotmy_admin_cari_pengguna_individu", {
+        p_query: trimmed
+      });
+      if (typeof rpcCall.abortSignal === "function") {
+        rpcCall = rpcCall.abortSignal(controller.signal);
+      }
+
+      const response = await rpcCall;
+      if (controller.signal.aborted) {
+        return;
+      }
+      if (response.error) {
+        throw new Error(response.error.message);
+      }
+
+      const rows = Array.isArray(response.data) ? response.data : [];
+      state.userSearchResults = rows;
+      if (rows.length === 1) {
+        state.selectedUserRecord = rows[0];
+        state.userTargetSchool = "";
+        state.allowCreateNewSchool = false;
+      } else {
+        state.selectedUserRecord = null;
+        state.userTargetSchool = "";
+        state.allowCreateNewSchool = false;
+      }
+
+      if (rows.length === 0) {
+        renderFeedback(
+          "warning",
+          "Tiada pemilik ID emel ditemui bagi carian \"" + trimmed + "\".",
+          ["Sila semak semula ejaan username, alamat emel @melaka.my, No. KP atau nama penuh."]
+        );
+      }
+    } catch (err) {
+      if (err && err.name === "AbortError") {
+        return;
+      }
+      state.userSearchResults = [];
+      state.selectedUserRecord = null;
+      renderFeedback(
+        "error",
+        "Carian pemilik ID emel gagal.",
+        [err && err.message ? err.message : "Ralat pangkalan data."]
+      );
+    } finally {
+      if (state.userSearchAbortController === controller) {
+        state.userSearchAbortController = null;
+      }
+      state.isSearchingUser = false;
+      renderWorkspace();
+    }
+  }
+
+  async function executeUpdateUserSchoolRpc() {
+    if (state.isSubmitting || !state.selectedUserRecord) {
+      return;
+    }
+    const allowed = await verifyAdminSessionActive();
+    if (!allowed) {
+      return;
+    }
+
+    const targetRecord = state.selectedUserRecord;
+    const targetSchool = normalizeSchoolName(state.userTargetSchool).toUpperCase();
+    const currentSchool = normalizeSchoolName(targetRecord.nama_sekolah).toUpperCase();
+
+    if (!targetSchool) {
+      renderFeedback("warning", "Sila masukkan atau pilih nama sekolah baharu.", []);
+      return;
+    }
+    if (targetSchool === currentSchool) {
+      renderFeedback("warning", "Nama sekolah baharu sama dengan sekolah semasa pengguna.", []);
+      return;
+    }
+
+    const existsInOfficial = state.schoolsByName.has(targetSchool);
+    if (!existsInOfficial && !state.allowCreateNewSchool) {
+      renderFeedback(
+        "warning",
+        "Pengesahan sekolah baharu diperlukan.",
+        ["Sekolah \"" + targetSchool + "\" tiada dalam senarai rasmi. Sila tandakan kotak pengesahan pendaftaran sekolah baharu atau pilih daripada senarai sedia ada."]
+      );
+      return;
+    }
+
+    state.isSubmitting = true;
+    renderWorkspace();
+    renderFeedback("info", "Mengemas kini penetapan sekolah bagi pemilik ID emel...", []);
+
+    try {
+      await window.ENV_READY;
+      const supabase = await window.getSupabaseClient();
+      const response = await supabase.rpc("meldotmy_admin_kemaskini_sekolah_pengguna", {
+        p_pengguna_id: targetRecord.id,
+        p_nama_sekolah_baharu: targetSchool,
+        p_cipta_sekolah_baharu: Boolean(!existsInOfficial && state.allowCreateNewSchool)
+      });
+
+      if (response.error) {
+        throw new Error(response.error.message);
+      }
+
+      const resData = response.data && typeof response.data === "object" ? response.data : {};
+      const oldSchoolLabel = resData.nama_sekolah_lama || targetRecord.nama_sekolah || "-";
+      const newSchoolLabel = resData.nama_sekolah_baharu || targetSchool;
+
+      targetRecord.nama_sekolah = newSchoolLabel;
+      for (let i = 0; i < state.userSearchResults.length; i += 1) {
+        if (state.userSearchResults[i] && state.userSearchResults[i].id === targetRecord.id) {
+          state.userSearchResults[i].nama_sekolah = newSchoolLabel;
+        }
+      }
+
+      state.userTargetSchool = "";
+      state.allowCreateNewSchool = false;
+
+      await notifyExternalRefresh();
+      await loadSchoolsAudit(false);
+
+      const detailLines = [
+        "Pemilik ID: " + (targetRecord.nama_penuh || "-") + " (" + buildFullEmail(targetRecord) + ")",
+        "Sekolah asal: " + oldSchoolLabel,
+        "Sekolah baharu: " + newSchoolLabel
+      ];
+      if (resData.school_created) {
+        detailLines.push("Rekod sekolah baharu telah didaftarkan ke dalam jadual sekolah rasmi.");
+      }
+
+      renderFeedback(
+        "success",
+        "Penetapan sekolah pemilik ID emel berjaya dikemas kini.",
+        detailLines
+      );
+    } catch (err) {
+      renderFeedback(
+        "error",
+        "Gagal mengemas kini sekolah pemilik ID emel.",
         [err && err.message ? err.message : "Ralat pangkalan data."]
       );
     } finally {
@@ -1163,6 +1600,388 @@
     container.appendChild(card);
   }
 
+  function renderUserSchoolTab(container) {
+    const datalist = document.createElement("datalist");
+    datalist.id = "schoolManagerUserTargetList";
+    for (let i = 0; i < state.schools.length; i += 1) {
+      const opt = document.createElement("option");
+      opt.value = state.schools[i].nama_sekolah;
+      datalist.appendChild(opt);
+    }
+    container.appendChild(datalist);
+
+    const searchCard = document.createElement("div");
+    searchCard.className = "space-y-3 rounded-xl border border-slate-200 bg-slate-50/70 p-4";
+
+    const desc = document.createElement("p");
+    desc.className = "text-xs leading-relaxed text-slate-700";
+    desc.textContent = "Cari pemilik ID emel individu menggunakan username, alamat emel @melaka.my, No. Kad Pengenalan (12 digit), atau nama penuh untuk membetulkan penetapan sekolah bagi pengguna tersebut sahaja.";
+    searchCard.appendChild(desc);
+
+    const form = document.createElement("form");
+    form.className = "flex flex-col gap-2.5 sm:flex-row sm:items-center";
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      searchIndividualUsers(searchInput.value);
+    });
+
+    const searchInput = document.createElement("input");
+    searchInput.type = "search";
+    searchInput.value = state.userSearchQuery;
+    searchInput.disabled = state.isSearchingUser || state.isSubmitting;
+    searchInput.placeholder = "Cari username, emel @melaka.my, No. KP atau nama penuh...";
+    searchInput.className = "min-h-[44px] w-full flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
+    searchInput.addEventListener("input", function () {
+      state.userSearchQuery = searchInput.value;
+    });
+    form.appendChild(searchInput);
+
+    const btnGroup = document.createElement("div");
+    btnGroup.className = "flex flex-wrap items-center gap-2";
+
+    const searchBtn = document.createElement("button");
+    searchBtn.type = "submit";
+    searchBtn.disabled = state.isSearchingUser || state.isSubmitting;
+    searchBtn.className = "min-h-[44px] rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700";
+    searchBtn.textContent = state.isSearchingUser ? "Mencari..." : "Cari Pemilik ID";
+    btnGroup.appendChild(searchBtn);
+
+    if (state.userSearchResults.length > 0 || state.selectedUserRecord || state.userSearchQuery) {
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.disabled = state.isSearchingUser || state.isSubmitting;
+      clearBtn.className = "min-h-[44px] rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100";
+      clearBtn.textContent = "Set Semula";
+      clearBtn.addEventListener("click", function () {
+        abortUserSearchRequest();
+        state.userSearchQuery = "";
+        state.userSearchResults = [];
+        state.selectedUserRecord = null;
+        state.userTargetSchool = "";
+        state.allowCreateNewSchool = false;
+        renderFeedback("", "", []);
+        renderWorkspace();
+      });
+      btnGroup.appendChild(clearBtn);
+    }
+
+    form.appendChild(btnGroup);
+    searchCard.appendChild(form);
+    container.appendChild(searchCard);
+
+    if (state.userSearchResults.length > 0) {
+      const resultsWrap = document.createElement("div");
+      resultsWrap.className = "overflow-x-auto rounded-xl border border-slate-200";
+
+      const table = document.createElement("table");
+      table.className = "min-w-full divide-y divide-slate-200 text-left text-xs sm:text-sm";
+
+      const thead = document.createElement("thead");
+      thead.className = "bg-slate-50 text-slate-600";
+      const hRow = document.createElement("tr");
+      const headers = [
+        { text: "ID", cls: "w-16 px-3 py-2.5 font-semibold" },
+        { text: "Nama Penuh", cls: "min-w-[170px] px-3 py-2.5 font-semibold" },
+        { text: "No. KP", cls: "whitespace-nowrap px-3 py-2.5 font-semibold" },
+        { text: "Emel @melaka.my", cls: "min-w-[180px] px-3 py-2.5 font-semibold" },
+        { text: "Sekolah Semasa", cls: "min-w-[190px] px-3 py-2.5 font-semibold" },
+        { text: "Tindakan", cls: "whitespace-nowrap px-3 py-2.5 text-right font-semibold" }
+      ];
+      for (let h = 0; h < headers.length; h += 1) {
+        const th = document.createElement("th");
+        th.scope = "col";
+        th.className = headers[h].cls;
+        th.textContent = headers[h].text;
+        hRow.appendChild(th);
+      }
+      thead.appendChild(hRow);
+      table.appendChild(thead);
+
+      const tbody = document.createElement("tbody");
+      tbody.className = "divide-y divide-slate-100 bg-white";
+
+      for (let i = 0; i < state.userSearchResults.length; i += 1) {
+        const rec = state.userSearchResults[i];
+        const isSelected = Boolean(state.selectedUserRecord && state.selectedUserRecord.id === rec.id);
+
+        const tr = document.createElement("tr");
+        tr.className = isSelected ? "bg-blue-50/70" : "hover:bg-slate-50";
+
+        const tdId = document.createElement("td");
+        tdId.className = "whitespace-nowrap px-3 py-2.5 font-mono text-xs font-bold text-slate-700";
+        tdId.textContent = "#" + String(rec.id);
+        tr.appendChild(tdId);
+
+        const tdName = document.createElement("td");
+        tdName.className = "px-3 py-2.5";
+        const nameEl = document.createElement("p");
+        nameEl.className = "font-semibold text-slate-900";
+        nameEl.textContent = rec.nama_penuh || "-";
+        tdName.appendChild(nameEl);
+        const roleSpan = document.createElement("span");
+        roleSpan.className = String(rec.jenis_id || "").toUpperCase() === "GURU"
+          ? "mt-0.5 inline-flex items-center rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700"
+          : "mt-0.5 inline-flex items-center rounded bg-sky-50 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700";
+        roleSpan.textContent = String(rec.jenis_id || "PENGGUNA").toUpperCase();
+        tdName.appendChild(roleSpan);
+        tr.appendChild(tdName);
+
+        const tdKp = document.createElement("td");
+        tdKp.className = "whitespace-nowrap px-3 py-2.5 font-mono text-slate-700";
+        tdKp.textContent = maskNoKp(rec.no_kp);
+        tr.appendChild(tdKp);
+
+        const tdEmail = document.createElement("td");
+        tdEmail.className = "px-3 py-2.5 font-mono text-xs font-semibold text-blue-700";
+        tdEmail.textContent = buildFullEmail(rec);
+        tr.appendChild(tdEmail);
+
+        const tdSchool = document.createElement("td");
+        tdSchool.className = "px-3 py-2.5 text-xs font-medium text-slate-800";
+        tdSchool.textContent = rec.nama_sekolah || "-";
+        tr.appendChild(tdSchool);
+
+        const tdAction = document.createElement("td");
+        tdAction.className = "whitespace-nowrap px-3 py-2.5 text-right";
+        const pickBtn = document.createElement("button");
+        pickBtn.type = "button";
+        pickBtn.disabled = state.isSubmitting;
+        pickBtn.className = isSelected
+          ? "min-h-[38px] rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white"
+          : "min-h-[38px] rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100";
+        pickBtn.textContent = isSelected ? "Dipilih" : "Pilih";
+        pickBtn.addEventListener("click", function () {
+          selectUserForSchoolEdit(rec);
+        });
+        tdAction.appendChild(pickBtn);
+        tr.appendChild(tdAction);
+
+        tbody.appendChild(tr);
+      }
+
+      table.appendChild(tbody);
+      resultsWrap.appendChild(table);
+      container.appendChild(resultsWrap);
+    }
+
+    if (state.selectedUserRecord) {
+      const rec = state.selectedUserRecord;
+      const currentSchoolNorm = normalizeSchoolName(rec.nama_sekolah).toUpperCase();
+      const delimaSchoolNorm = normalizeSchoolName(rec.sekolah_delima).toUpperCase();
+
+      const editorCard = document.createElement("div");
+      editorCard.className = "space-y-4 rounded-xl border border-blue-200 bg-white p-4 shadow-2xs";
+
+      const cardHeader = document.createElement("div");
+      cardHeader.className = "flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3";
+
+      const userSummary = document.createElement("div");
+      userSummary.className = "space-y-1";
+      const heading = document.createElement("h3");
+      heading.className = "text-xs font-bold text-slate-900 sm:text-sm";
+      heading.textContent = "Kemaskini Sekolah Pemilik ID: " + (rec.nama_penuh || "-");
+      userSummary.appendChild(heading);
+
+      const metaLine = document.createElement("p");
+      metaLine.className = "font-mono text-xs text-blue-700";
+      metaLine.textContent = buildFullEmail(rec) + " | No. KP: " + maskNoKp(rec.no_kp) + " | Kategori: " + String(rec.jenis_id || "-").toUpperCase();
+      userSummary.appendChild(metaLine);
+      cardHeader.appendChild(userSummary);
+
+      const idTag = document.createElement("span");
+      idTag.className = "inline-flex items-center rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 font-mono text-xs font-bold text-slate-800";
+      idTag.textContent = "ID #" + String(rec.id);
+      cardHeader.appendChild(idTag);
+      editorCard.appendChild(cardHeader);
+
+      const currentBox = document.createElement("div");
+      currentBox.className = "rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs";
+      const currentLabel = document.createElement("span");
+      currentLabel.className = "font-semibold text-slate-600";
+      currentLabel.textContent = "Sekolah Semasa Direkodkan: ";
+      currentBox.appendChild(currentLabel);
+      const currentVal = document.createElement("span");
+      currentVal.className = "font-bold text-slate-900";
+      currentVal.textContent = rec.nama_sekolah || "-";
+      currentBox.appendChild(currentVal);
+      editorCard.appendChild(currentBox);
+
+      if (rec.emel_delima || delimaSchoolNorm) {
+        const delimaBox = document.createElement("div");
+        delimaBox.className = "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50/60 px-3.5 py-2.5 text-xs text-teal-900";
+
+        const delimaInfo = document.createElement("div");
+        delimaInfo.className = "space-y-0.5";
+        if (rec.emel_delima) {
+          const eLine = document.createElement("p");
+          eLine.className = "font-mono font-semibold";
+          eLine.textContent = "Emel DELIMa: " + String(rec.emel_delima).toLowerCase();
+          delimaInfo.appendChild(eLine);
+        }
+        if (delimaSchoolNorm) {
+          const sLine = document.createElement("p");
+          sLine.textContent = "Sekolah Rekod DELIMa: " + delimaSchoolNorm;
+          delimaInfo.appendChild(sLine);
+        }
+        delimaBox.appendChild(delimaInfo);
+
+        if (delimaSchoolNorm && delimaSchoolNorm !== currentSchoolNorm) {
+          const useDelimaBtn = document.createElement("button");
+          useDelimaBtn.type = "button";
+          useDelimaBtn.disabled = state.isSubmitting;
+          useDelimaBtn.className = "min-h-[38px] rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 hover:bg-teal-100";
+          useDelimaBtn.textContent = "Guna Sekolah DELIMa";
+          useDelimaBtn.addEventListener("click", function () {
+            state.userTargetSchool = delimaSchoolNorm;
+            state.allowCreateNewSchool = false;
+            renderWorkspace();
+          });
+          delimaBox.appendChild(useDelimaBtn);
+        }
+
+        editorCard.appendChild(delimaBox);
+      }
+
+      const targetWrap = document.createElement("div");
+      targetWrap.className = "space-y-2";
+
+      const targetLabel = document.createElement("label");
+      targetLabel.setAttribute("for", "userTargetSchoolInput");
+      targetLabel.className = "block text-xs font-semibold text-slate-800";
+      targetLabel.textContent = "Nama Sekolah Baharu";
+      targetWrap.appendChild(targetLabel);
+
+      const targetInputRow = document.createElement("div");
+      targetInputRow.className = "flex flex-col gap-2 sm:flex-row sm:items-center";
+
+      const targetInput = document.createElement("input");
+      targetInput.id = "userTargetSchoolInput";
+      targetInput.type = "text";
+      targetInput.setAttribute("list", "schoolManagerUserTargetList");
+      targetInput.disabled = state.isSubmitting;
+      targetInput.value = state.userTargetSchool;
+      targetInput.placeholder = "Taip atau pilih nama sekolah baharu daripada senarai...";
+      targetInput.className = "min-h-[44px] w-full flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
+
+      const validationHintEl = document.createElement("div");
+      const saveRowEl = document.createElement("div");
+      saveRowEl.className = "flex flex-wrap items-center justify-end gap-2 pt-2";
+
+      function refreshTargetValidationUI() {
+        clearChildren(validationHintEl);
+        clearChildren(saveRowEl);
+
+        const normTarget = normalizeSchoolName(state.userTargetSchool).toUpperCase();
+        const isSameSchool = normTarget !== "" && normTarget === currentSchoolNorm;
+        const isOfficialSchool = normTarget !== "" && state.schoolsByName.has(normTarget);
+        const isNewSchool = normTarget !== "" && !isSameSchool && !isOfficialSchool;
+
+        if (!normTarget) {
+          const hint = document.createElement("p");
+          hint.className = "text-xs text-slate-500";
+          hint.textContent = "Pilih nama sekolah destinasi daripada senarai cadangan rasmi.";
+          validationHintEl.appendChild(hint);
+        } else if (isSameSchool) {
+          const warn = document.createElement("p");
+          warn.className = "rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800";
+          warn.textContent = "Nama sekolah baharu sama dengan sekolah semasa pengguna.";
+          validationHintEl.appendChild(warn);
+        } else if (isOfficialSchool) {
+          const ok = document.createElement("p");
+          ok.className = "rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800";
+          ok.textContent = "Sekolah rasmi sedia ada disahkan (" + normTarget + ").";
+          validationHintEl.appendChild(ok);
+        } else if (isNewSchool) {
+          const newBox = document.createElement("div");
+          newBox.className = "space-y-2 rounded-lg border border-amber-300 bg-amber-50/80 p-3 text-xs text-amber-950";
+
+          const newWarn = document.createElement("p");
+          newWarn.className = "font-semibold";
+          newWarn.textContent = "Sekolah \"" + normTarget + "\" belum wujud dalam senarai rasmi pangkalan data.";
+          newBox.appendChild(newWarn);
+
+          const checkLabel = document.createElement("label");
+          checkLabel.className = "flex cursor-pointer items-start gap-2.5";
+          const checkBox = document.createElement("input");
+          checkBox.type = "checkbox";
+          checkBox.checked = Boolean(state.allowCreateNewSchool);
+          checkBox.disabled = state.isSubmitting;
+          checkBox.className = "mt-0.5 h-4 w-4 shrink-0 rounded border-amber-400 text-blue-600";
+          checkBox.addEventListener("change", function () {
+            state.allowCreateNewSchool = Boolean(checkBox.checked);
+            refreshTargetValidationUI();
+          });
+          checkLabel.appendChild(checkBox);
+
+          const checkText = document.createElement("span");
+          checkText.textContent = "Saya sahkan nama sekolah ini tepat dan benarkan pendaftaran sekolah baharu ke dalam senarai rasmi.";
+          checkLabel.appendChild(checkText);
+          newBox.appendChild(checkLabel);
+
+          validationHintEl.appendChild(newBox);
+        }
+
+        const canSubmit = !state.isSubmitting &&
+          normTarget !== "" &&
+          !isSameSchool &&
+          (isOfficialSchool || state.allowCreateNewSchool);
+
+        const submitBtn = document.createElement("button");
+        submitBtn.type = "button";
+        submitBtn.disabled = !canSubmit;
+        submitBtn.className = "min-h-[44px] rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-700";
+        submitBtn.textContent = state.isSubmitting
+          ? "Sedang Menyimpan..."
+          : "Simpan Perubahan Sekolah Pengguna";
+        submitBtn.addEventListener("click", function () {
+          executeUpdateUserSchoolRpc();
+        });
+        saveRowEl.appendChild(submitBtn);
+      }
+
+      targetInput.addEventListener("input", function () {
+        const upper = String(targetInput.value || "").toUpperCase();
+        if (targetInput.value !== upper) {
+          const pos = targetInput.selectionStart;
+          targetInput.value = upper;
+          if (typeof pos === "number" && typeof targetInput.setSelectionRange === "function") {
+            targetInput.setSelectionRange(pos, pos);
+          }
+        }
+        state.userTargetSchool = targetInput.value;
+        const normNow = normalizeSchoolName(state.userTargetSchool).toUpperCase();
+        if (state.schoolsByName.has(normNow)) {
+          state.allowCreateNewSchool = false;
+        }
+        refreshTargetValidationUI();
+      });
+
+      targetInputRow.appendChild(targetInput);
+
+      if (state.userTargetSchool) {
+        const clearTargetBtn = document.createElement("button");
+        clearTargetBtn.type = "button";
+        clearTargetBtn.disabled = state.isSubmitting;
+        clearTargetBtn.className = "min-h-[44px] shrink-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100";
+        clearTargetBtn.textContent = "Kosongkan";
+        clearTargetBtn.addEventListener("click", function () {
+          state.userTargetSchool = "";
+          state.allowCreateNewSchool = false;
+          renderWorkspace();
+        });
+        targetInputRow.appendChild(clearTargetBtn);
+      }
+
+      targetWrap.appendChild(targetInputRow);
+      targetWrap.appendChild(validationHintEl);
+      editorCard.appendChild(targetWrap);
+      editorCard.appendChild(saveRowEl);
+
+      refreshTargetValidationUI();
+      container.appendChild(editorCard);
+    }
+  }
+
   function renderWorkspace() {
     if (!dom.body || !state.isAdminEnabled) {
       return;
@@ -1283,11 +2102,27 @@
     });
     tabsRow.appendChild(tabBulkBtn);
 
+    const tabUserBtn = document.createElement("button");
+    tabUserBtn.type = "button";
+    tabUserBtn.className = state.activeTab === "user_school"
+      ? "min-h-[40px] rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white"
+      : "min-h-[40px] rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100";
+    tabUserBtn.textContent = "3. Kemaskini Sekolah Pemilik ID";
+    tabUserBtn.addEventListener("click", function () {
+      state.activeTab = "user_school";
+      state.previewItems = [];
+      state.previewMode = "";
+      renderWorkspace();
+    });
+    tabsRow.appendChild(tabUserBtn);
+
     dom.body.appendChild(tabsRow);
 
     renderPreviewPanel(dom.body);
 
-    if (state.activeTab === "bulk") {
+    if (state.activeTab === "user_school") {
+      renderUserSchoolTab(dom.body);
+    } else if (state.activeTab === "bulk") {
       renderBulkMappingTab(dom.body);
     } else {
       renderTableTab(dom.body);
@@ -1386,6 +2221,41 @@
     }
   }
 
+  async function openUserSchoolEditor(prefillQuery) {
+    const allowed = await verifyAdminSessionActive();
+    if (!allowed) {
+      return;
+    }
+
+    if (dom.panel && dom.panel.classList.contains("hidden")) {
+      dom.panel.classList.remove("hidden");
+    }
+    if (dom.btnToggle) {
+      dom.btnToggle.setAttribute("aria-expanded", "true");
+      dom.btnToggle.textContent = "Tutup Utiliti Sekolah";
+    }
+
+    state.activeTab = "user_school";
+    state.previewItems = [];
+    state.previewMode = "";
+    renderFeedback("", "", []);
+
+    if (state.schools.length === 0) {
+      await loadSchoolsAudit(false);
+    } else {
+      renderWorkspace();
+    }
+
+    if (dom.section && typeof dom.section.scrollIntoView === "function") {
+      dom.section.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    const queryStr = String(prefillQuery || "").trim();
+    if (queryStr) {
+      await searchIndividualUsers(queryStr);
+    }
+  }
+
   function init(options) {
     const opts = options && typeof options === "object" ? options : {};
     if (typeof opts.onSchoolsUpdated === "function") {
@@ -1403,6 +2273,7 @@
     init: init,
     setAdminEnabled: setAdminEnabled,
     refreshData: refreshData,
+    openUserSchoolEditor: openUserSchoolEditor,
     isBusy: function () {
       return state.isLoading || state.isSubmitting;
     }

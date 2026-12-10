@@ -1978,6 +1978,11 @@
       window.AdminDrilldown.init({
         getSchoolScope: function () {
           return state.statsSekolahFilter;
+        },
+        onEditUserSchool: function (queryVal) {
+          if (window.SchoolManager && typeof window.SchoolManager.openUserSchoolEditor === "function") {
+            window.SchoolManager.openUserSchoolEditor(queryVal);
+          }
         }
       });
     }

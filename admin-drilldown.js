@@ -15,7 +15,8 @@
     usersData: [],
     searchQuery: "",
     activeAbortController: null,
-    getSchoolScopeFn: null
+    getSchoolScopeFn: null,
+    onEditUserSchoolFn: null
   };
 
   const dom = {};
@@ -469,6 +470,28 @@
     return filtered;
   }
 
+  function triggerUserSchoolEdit(rec) {
+    if (!state.isAdminEnabled || !rec) {
+      return;
+    }
+    const queryVal = rec.username
+      ? String(rec.username).trim()
+      : rec.no_kp
+        ? String(rec.no_kp).trim()
+        : "";
+    if (!queryVal) {
+      return;
+    }
+    closeModal();
+    if (typeof state.onEditUserSchoolFn === "function") {
+      state.onEditUserSchoolFn(queryVal, rec);
+      return;
+    }
+    if (window.SchoolManager && typeof window.SchoolManager.openUserSchoolEditor === "function") {
+      window.SchoolManager.openUserSchoolEditor(queryVal);
+    }
+  }
+
   function renderSchoolUsersView() {
     if (!dom.body) {
       return;
@@ -524,7 +547,8 @@
       { text: "Username & Emel", cls: "px-3.5 py-3 font-semibold" },
       { text: "Emel DELIMa", cls: "px-3.5 py-3 font-semibold" },
       { text: "Kategori", cls: "px-3.5 py-3 font-semibold" },
-      { text: "Status / Tarikh", cls: "px-3.5 py-3 font-semibold" }
+      { text: "Status / Tarikh", cls: "px-3.5 py-3 font-semibold" },
+      { text: "Tindakan", cls: "px-3.5 py-3 text-right font-semibold" }
     ];
 
     for (let h = 0; h < headers.length; h += 1) {
@@ -639,6 +663,18 @@
         tdStatus.appendChild(waitPill);
       }
       tr.appendChild(tdStatus);
+
+      const tdAction = document.createElement("td");
+      tdAction.className = "whitespace-nowrap px-3.5 py-3 text-right";
+      const editSchoolBtn = document.createElement("button");
+      editSchoolBtn.type = "button";
+      editSchoolBtn.className = "min-h-[44px] rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition hover:bg-blue-100";
+      editSchoolBtn.textContent = "Tukar Sekolah";
+      editSchoolBtn.addEventListener("click", function () {
+        triggerUserSchoolEdit(rec);
+      });
+      tdAction.appendChild(editSchoolBtn);
+      tr.appendChild(tdAction);
 
       frag.appendChild(tr);
     }
@@ -881,6 +917,9 @@
     const opts = options && typeof options === "object" ? options : {};
     if (typeof opts.getSchoolScope === "function") {
       state.getSchoolScopeFn = opts.getSchoolScope;
+    }
+    if (typeof opts.onEditUserSchool === "function") {
+      state.onEditUserSchoolFn = opts.onEditUserSchool;
     }
     cacheDomReferences();
     if (!state.initialized) {
