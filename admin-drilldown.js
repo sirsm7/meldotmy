@@ -16,7 +16,8 @@
     searchQuery: "",
     activeAbortController: null,
     getSchoolScopeFn: null,
-    onEditUserSchoolFn: null
+    onEditUserSchoolFn: null,
+    onBulkTransferSchoolFn: null
   };
 
   const dom = {};
@@ -492,6 +493,24 @@
     }
   }
 
+  function triggerBulkTransferSchool() {
+    if (!state.isAdminEnabled || !state.selectedSchool) {
+      return;
+    }
+    const targetSchool = String(state.selectedSchool).trim();
+    if (!targetSchool) {
+      return;
+    }
+    closeModal();
+    if (typeof state.onBulkTransferSchoolFn === "function") {
+      state.onBulkTransferSchoolFn(targetSchool);
+      return;
+    }
+    if (window.SchoolManager && typeof window.SchoolManager.openSchoolUsersTransfer === "function") {
+      window.SchoolManager.openSchoolUsersTransfer(targetSchool);
+    }
+  }
+
   function renderSchoolUsersView() {
     if (!dom.body) {
       return;
@@ -518,6 +537,27 @@
     const rows = getFilteredUsers();
     if (dom.countBadge) {
       dom.countBadge.textContent = formatNumber(rows.length) + " / " + formatNumber(state.usersData.length) + " ID";
+    }
+
+    if (state.selectedSchool) {
+      const bulkBar = document.createElement("div");
+      bulkBar.className = "mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50/70 px-3.5 py-2.5 text-xs text-blue-900";
+
+      const bulkNote = document.createElement("span");
+      bulkNote.className = "font-medium";
+      bulkNote.textContent = "Perlu pindahkan ramai pemilik ID bagi sekolah ini secara serentak?";
+      bulkBar.appendChild(bulkNote);
+
+      const bulkBtn = document.createElement("button");
+      bulkBtn.type = "button";
+      bulkBtn.className = "min-h-[44px] rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-blue-700";
+      bulkBtn.textContent = "Urus / Pindah Pukal ID Sekolah Ini";
+      bulkBtn.addEventListener("click", function () {
+        triggerBulkTransferSchool();
+      });
+      bulkBar.appendChild(bulkBtn);
+
+      dom.body.appendChild(bulkBar);
     }
 
     if (rows.length === 0) {
@@ -920,6 +960,9 @@
     }
     if (typeof opts.onEditUserSchool === "function") {
       state.onEditUserSchoolFn = opts.onEditUserSchool;
+    }
+    if (typeof opts.onBulkTransferSchool === "function") {
+      state.onBulkTransferSchoolFn = opts.onBulkTransferSchool;
     }
     cacheDomReferences();
     if (!state.initialized) {

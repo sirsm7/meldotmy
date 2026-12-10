@@ -1983,6 +1983,11 @@
           if (window.SchoolManager && typeof window.SchoolManager.openUserSchoolEditor === "function") {
             window.SchoolManager.openUserSchoolEditor(queryVal);
           }
+        },
+        onBulkTransferSchool: function (targetSchool) {
+          if (window.SchoolManager && typeof window.SchoolManager.openSchoolUsersTransfer === "function") {
+            window.SchoolManager.openSchoolUsersTransfer(targetSchool);
+          }
         }
       });
     }
