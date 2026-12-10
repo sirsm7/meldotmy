@@ -1411,6 +1411,9 @@
           if (window.AdminDrilldown && typeof window.AdminDrilldown.refreshIfOpen === "function") {
             await window.AdminDrilldown.refreshIfOpen();
           }
+          if (window.SchoolManager && typeof window.SchoolManager.refreshData === "function") {
+            await window.SchoolManager.refreshData();
+          }
         }
       });
 
@@ -1472,6 +1475,9 @@
 
     if (window.AdminDrilldown && typeof window.AdminDrilldown.setAdminEnabled === "function") {
       window.AdminDrilldown.setAdminEnabled(isAdmin);
+    }
+    if (window.SchoolManager && typeof window.SchoolManager.setAdminEnabled === "function") {
+      window.SchoolManager.setAdminEnabled(isAdmin);
     }
   }
 
@@ -1742,6 +1748,9 @@
           if (window.AdminDrilldown && typeof window.AdminDrilldown.refreshIfOpen === "function") {
             await window.AdminDrilldown.refreshIfOpen();
           }
+          if (window.SchoolManager && typeof window.SchoolManager.refreshData === "function") {
+            await window.SchoolManager.refreshData();
+          }
         }
       });
 
@@ -1973,6 +1982,21 @@
       });
     }
 
+    if (window.SchoolManager && typeof window.SchoolManager.init === "function") {
+      window.SchoolManager.init({
+        onSchoolsUpdated: async function () {
+          await loadSchools(true);
+          await loadDashboardStats(true);
+          if (state.activeSearchNoKp) {
+            await executeSearch(state.activeSearchNoKp, true);
+          }
+          if (window.AdminDrilldown && typeof window.AdminDrilldown.refreshIfOpen === "function") {
+            await window.AdminDrilldown.refreshIfOpen();
+          }
+        }
+      });
+    }
+
     try {
       await window.ENV_READY;
       initTurnstileWidget();
@@ -2002,6 +2026,9 @@
             onSekolahChange: function () {
             loadSchools(true).catch(function () {});
             loadDashboardStats(true).catch(function () {});
+            if (window.SchoolManager && typeof window.SchoolManager.refreshData === "function") {
+              window.SchoolManager.refreshData().catch(function () {});
+            }
           },
           onSyncRequired: function (reason) {
             if (reason === "visibilitychange" || reason === "online") {
