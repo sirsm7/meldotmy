@@ -759,7 +759,6 @@
 
   function renderTableTab(container) {
     const pendingMappings = getPendingTableMappings();
-    const filteredRows = getFilteredSchools();
 
     const datalist = document.createElement("datalist");
     datalist.id = "schoolManagerExistingList";
@@ -782,7 +781,8 @@
     searchInput.className = "min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20";
     searchInput.addEventListener("input", function () {
       state.searchQuery = searchInput.value || "";
-      renderWorkspace();
+      renderTableListSection();
+      updateTableActionBar();
     });
     searchWrap.appendChild(searchInput);
     controlsRow.appendChild(searchWrap);
@@ -791,6 +791,7 @@
     filterWrap.className = "flex flex-wrap items-center gap-2";
 
     const filterSelect = document.createElement("select");
+    filterSelect.setAttribute("data-role", "school-filter-select");
     filterSelect.className = "min-h-[44px] rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 focus:border-blue-500 focus:outline-none sm:text-sm";
     const filterOptions = [
       { value: "all", label: "Semua Sekolah (" + formatNumber(state.schools.length) + ")" },
@@ -809,17 +810,40 @@
     }
     filterSelect.addEventListener("change", function () {
       state.filterMode = filterSelect.value;
-      renderWorkspace();
+      renderTableListSection();
+      updateTableActionBar();
     });
     filterWrap.appendChild(filterSelect);
     controlsRow.appendChild(filterWrap);
     container.appendChild(controlsRow);
 
+    const listContainer = document.createElement("div");
+    listContainer.id = "schoolManagerTableListWrap";
+    container.appendChild(listContainer);
+
+    const footerBar = document.createElement("div");
+    footerBar.id = "schoolManagerTableFooterBar";
+    footerBar.className = "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5";
+    container.appendChild(footerBar);
+
+    renderTableListSection();
+    updateTableActionBar();
+  }
+
+  function renderTableListSection() {
+    const listContainer = document.getElementById("schoolManagerTableListWrap");
+    if (!listContainer) {
+      return;
+    }
+    clearChildren(listContainer);
+
+    const filteredRows = getFilteredSchools();
+
     if (filteredRows.length === 0) {
       const emptyBox = document.createElement("div");
       emptyBox.className = "rounded-xl border border-slate-200 bg-slate-50 px-4 py-8 text-center text-xs font-medium text-slate-600 sm:text-sm";
       emptyBox.textContent = "Tiada rekod sekolah sepadan dengan tapisan atau carian semasa.";
-      container.appendChild(emptyBox);
+      listContainer.appendChild(emptyBox);
     } else {
       const tableWrap = document.createElement("div");
       tableWrap.className = "max-h-[460px] overflow-auto rounded-xl border border-slate-200";
@@ -931,7 +955,8 @@
             revertBtn.textContent = "Batal";
             revertBtn.addEventListener("click", function () {
               state.draftEdits.delete(origName);
-              renderWorkspace();
+              renderTableListSection();
+              updateTableActionBar();
             });
             tdAction.appendChild(revertBtn);
           } else if (totalUsers === 0) {
@@ -985,14 +1010,8 @@
       tbody.appendChild(frag);
       table.appendChild(tbody);
       tableWrap.appendChild(table);
-      container.appendChild(tableWrap);
+      listContainer.appendChild(tableWrap);
     }
-
-    const footerBar = document.createElement("div");
-    footerBar.id = "schoolManagerTableFooterBar";
-    footerBar.className = "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5";
-    container.appendChild(footerBar);
-    updateTableActionBar();
   }
 
   function updateTableActionBar() {
@@ -1003,6 +1022,16 @@
     clearChildren(footerBar);
 
     const pending = getPendingTableMappings();
+
+    const filterSelect = dom.body
+      ? dom.body.querySelector('select[data-role="school-filter-select"]')
+      : null;
+    if (filterSelect) {
+      const modifiedOpt = filterSelect.querySelector('option[value="modified"]');
+      if (modifiedOpt) {
+        modifiedOpt.textContent = "Draf Diubahsuai (" + formatNumber(pending.length) + ")";
+      }
+    }
 
     const infoText = document.createElement("p");
     infoText.className = "text-xs font-medium text-slate-700";
