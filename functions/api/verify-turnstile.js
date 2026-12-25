@@ -8,13 +8,92 @@ function jsonResponse(payload, status) {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store, no-cache, must-revalidate",
       "Pragma": "no-cache",
-      "X-Content-Type-Options": "nosniff"
+      "X-Content-Type-Options": "nosniff",
+      "X-Robots-Tag": "noindex, nofollow"
     }
   });
 }
 
+function buildAllowedTargets(requestUrl, env) {
+  const origins = new Set([requestUrl.origin]);
+  const hostnames = new Set([requestUrl.hostname.toLowerCase()]);
+  const rawAppOrigin = env && typeof env.APP_ORIGIN === "string" ? env.APP_ORIGIN : "";
+
+  if (rawAppOrigin.trim() !== "") {
+    const entries = rawAppOrigin.split(",");
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i].trim();
+      if (!entry) {
+        continue;
+      }
+      try {
+        const parsed = new URL(entry);
+        origins.add(parsed.origin);
+        hostnames.add(parsed.hostname.toLowerCase());
+      } catch (_) {}
+    }
+  }
+
+  return { origins, hostnames };
+}
+
+function isValidSameOriginRequest(request, allowedOrigins) {
+  const secFetchSite = request.headers.get("Sec-Fetch-Site");
+  if (secFetchSite && secFetchSite.trim().toLowerCase() !== "same-origin") {
+    return false;
+  }
+
+  const rawOrigin = request.headers.get("Origin");
+  if (!rawOrigin || rawOrigin.trim() === "") {
+    return false;
+  }
+
+  try {
+    const normalizedOrigin = new URL(rawOrigin.trim()).origin;
+    return allowedOrigins.has(normalizedOrigin);
+  } catch (_) {
+    return false;
+  }
+}
+
 export async function onRequestPost(context) {
   const env = context && context.env ? context.env : {};
+  const request = context && context.request ? context.request : null;
+
+  if (!request) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Permintaan pengesahan keselamatan tidak sah."
+      },
+      400
+    );
+  }
+
+  let requestUrl;
+  try {
+    requestUrl = new URL(request.url);
+  } catch (_) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Alamat permintaan pengesahan keselamatan tidak sah."
+      },
+      400
+    );
+  }
+
+  const allowedTargets = buildAllowedTargets(requestUrl, env);
+  if (!isValidSameOriginRequest(request, allowedTargets.origins)) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Sumber permintaan tidak dibenarkan."
+      },
+      403
+    );
+  }
+
   const secretKey = typeof env.TURNSTILE_SECRET_KEY === "string"
     ? env.TURNSTILE_SECRET_KEY.trim()
     : "";
@@ -120,6 +199,19 @@ export async function onRequestPost(context) {
         ok: false,
         error: "Pengesahan keselamatan (CAPTCHA) gagal atau telah tamat tempoh. Sila cuba semula.",
         codes: errorCodes
+      },
+      403
+    );
+  }
+
+  const outcomeHostname = typeof outcome.hostname === "string"
+    ? outcome.hostname.trim().toLowerCase()
+    : "";
+  if (!outcomeHostname || !allowedTargets.hostnames.has(outcomeHostname)) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Domain pengesahan keselamatan (CAPTCHA) tidak sepadan."
       },
       403
     );

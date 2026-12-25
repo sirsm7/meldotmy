@@ -1,0 +1,315 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --color-brand-primary: #2563eb;
+  --color-brand-primary-hover: #1d4ed8;
+  --color-surface-light: #f8fafc;
+  --color-surface-dark: #0f172a;
+  --color-card-dark: #1e293b;
+}
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  body {
+    min-height: 100dvh;
+    margin: 0;
+    overflow-x: hidden;
+    background-color: #f8fafc;
+    color: #0f172a;
+    font-family: var(--font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 180ms ease, color 180ms ease;
+  }
+
+  html.dark body {
+    background-color: #0f172a;
+    color: #f1f5f9;
+  }
+
+  input[type="text"],
+  input[type="search"],
+  input[type="email"],
+  input[type="password"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  @media (min-width: 640px) {
+    input[type="text"],
+    input[type="search"],
+    input[type="email"],
+    input[type="password"],
+    select,
+    textarea {
+      font-size: 0.875rem;
+    }
+  }
+
+  input[type="file"]::file-selector-button {
+    min-height: 36px;
+    margin-right: 0.75rem;
+    padding: 0.45rem 0.9rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.5rem;
+    background-color: #f8fafc;
+    color: #1e293b;
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+  }
+
+  input[type="file"]::file-selector-button:hover {
+    background-color: #e2e8f0;
+    border-color: #94a3b8;
+  }
+
+  html.dark input[type="file"]::file-selector-button {
+    border-color: #475569;
+    background-color: #334155;
+    color: #f1f5f9;
+  }
+
+  html.dark input[type="file"]::file-selector-button:hover {
+    background-color: #475569;
+    border-color: #64748b;
+  }
+
+  input[type="checkbox"] {
+    accent-color: #2563eb;
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled,
+  textarea:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+  }
+
+  html.dark :focus-visible {
+    outline-color: #60a5fa;
+  }
+
+  dialog::backdrop {
+    background-color: rgba(15, 23, 42, 0.6);
+    backdrop-filter: blur(4px);
+    animation: fade-in 160ms ease-out;
+  }
+
+  html.dark dialog::backdrop {
+    background-color: rgba(2, 6, 23, 0.74);
+  }
+}
+
+.scope-combobox-input {
+  text-transform: uppercase;
+}
+
+.scope-combobox-input::placeholder {
+  text-transform: none;
+}
+
+.custom-scrollbar,
+#statsScopeListbox {
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 #f8fafc;
+}
+
+html.dark .custom-scrollbar,
+html.dark #statsScopeListbox {
+  scrollbar-color: #475569 #1e293b;
+}
+
+.custom-scrollbar::-webkit-scrollbar,
+#statsScopeListbox::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track,
+#statsScopeListbox::-webkit-scrollbar-track {
+  background: #f8fafc;
+}
+
+html.dark .custom-scrollbar::-webkit-scrollbar-track,
+html.dark #statsScopeListbox::-webkit-scrollbar-track {
+  background: #1e293b;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb,
+#statsScopeListbox::-webkit-scrollbar-thumb {
+  background-color: #cbd5e1;
+  border-radius: 9999px;
+}
+
+html.dark .custom-scrollbar::-webkit-scrollbar-thumb,
+html.dark #statsScopeListbox::-webkit-scrollbar-thumb {
+  background-color: #475569;
+}
+
+#statsScopeListbox {
+  max-height: min(16rem, 45dvh);
+}
+
+#statsScopeListbox [data-stats-school-option] {
+  min-height: 44px;
+}
+
+.progress-track {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  overflow: hidden;
+  border-radius: 9999px;
+}
+
+.progress-track::-webkit-progress-bar {
+  background-color: transparent;
+  border-radius: 9999px;
+}
+
+.progress-track::-webkit-progress-value {
+  border-radius: 9999px;
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-track::-moz-progress-bar {
+  border-radius: 9999px;
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-track-emerald::-webkit-progress-value,
+.progress-track-emerald::-moz-progress-bar {
+  background-color: #059669;
+}
+
+html.dark .progress-track-emerald::-webkit-progress-value,
+html.dark .progress-track-emerald::-moz-progress-bar {
+  background-color: #10b981;
+}
+
+.progress-track-blue::-webkit-progress-value,
+.progress-track-blue::-moz-progress-bar {
+  background-color: #2563eb;
+}
+
+html.dark .progress-track-blue::-webkit-progress-value,
+html.dark .progress-track-blue::-moz-progress-bar {
+  background-color: #3b82f6;
+}
+
+.animate-fade-in {
+  animation: fade-in 180ms ease-out both;
+}
+
+.animate-fade-up {
+  animation: fade-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-modal-pop {
+  animation: modal-pop 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+html.dark .skeleton-shimmer {
+  background: linear-gradient(90deg, #1e293b 25%, #334155 50%, #1e293b 75%);
+  background-size: 200% 100%;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modal-pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  body,
+  .progress-track::-webkit-progress-value,
+  .progress-track::-moz-progress-bar {
+    transition: none;
+  }
+
+  dialog::backdrop,
+  .animate-fade-in,
+  .animate-fade-up,
+  .animate-modal-pop,
+  .skeleton-shimmer {
+    animation: none;
+  }
+}

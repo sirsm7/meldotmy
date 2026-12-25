@@ -1,0 +1,13 @@
+node_modules
+dist
+dist-ssr
+.wrangler
+.dev.vars
+.env
+.env.*
+*.local
+*.log
+*.backup.json
+meldotmy-backup-*.json
+.DS_Store
+Thumbs.db
