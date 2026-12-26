@@ -37,6 +37,8 @@ export function DialogModal({
   closeOnEscape = true,
   disableClose = false,
   showCloseButton = true,
+  hideHeader = false,
+  contentClassName = "",
   bodyClassName = "p-4 sm:p-6",
   className = "",
   ariaLabel = "Dialog",
@@ -181,25 +183,49 @@ export function DialogModal({
   }
 
   const sizeClass = SIZE_CLASSES[size] || SIZE_CLASSES.md;
-  const hasHeader = Boolean(title || subtitle || badge || headerLeading || showCloseButton);
+  const showHeader = !hideHeader && Boolean(
+    title || subtitle || badge || headerLeading || showCloseButton
+  );
+  const hasVisibleTitle = Boolean(showHeader && title);
+  const hasVisibleSubtitle = Boolean(showHeader && subtitle);
+  const closeButtonClass =
+    "flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-border-subtle bg-surface-subtle text-ink-muted transition-colors duration-150 hover:bg-slate-200/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-elevated motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:hover:bg-slate-700/80";
 
   return (
     <dialog
       ref={dialogRef}
-      aria-labelledby={title ? titleId : undefined}
-      aria-label={!title ? ariaLabel : undefined}
-      aria-describedby={subtitle ? subtitleId : undefined}
+      aria-labelledby={hasVisibleTitle ? titleId : undefined}
+      aria-label={!hasVisibleTitle ? ariaLabel : undefined}
+      aria-describedby={hasVisibleSubtitle ? subtitleId : undefined}
       onPointerDown={handlePointerDown}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       onCancel={handleCancel}
       onClose={handleNativeClose}
-      className={`m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-0 text-slate-900 shadow-2xl open:flex open:motion-safe:animate-modal-pop dark:border-slate-700/80 dark:bg-slate-900 dark:text-slate-100 sm:w-[calc(100%-2rem)] ${sizeClass} ${className}`}
+      className={`m-auto max-h-[90dvh] w-[calc(100%-1.5rem)] flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-elevated p-0 text-ink shadow-2xl open:flex open:motion-safe:animate-modal-pop dark:border-slate-700/80 sm:w-[calc(100%-2rem)] ${sizeClass} ${className}`.trim()}
     >
       {open ? (
-        <div className="flex max-h-[90dvh] min-h-0 w-full flex-col overflow-hidden">
-          {hasHeader && (
-            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 dark:border-slate-800 sm:px-6">
+        <div
+          className={`relative flex max-h-[90dvh] min-h-0 w-full flex-col overflow-hidden ${contentClassName}`.trim()}
+        >
+          {hideHeader && showCloseButton && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!disableClose) {
+                  onCloseRef.current?.();
+                }
+              }}
+              disabled={disableClose}
+              aria-label={closeLabel}
+              className={`absolute top-3 right-3 z-20 ${closeButtonClass}`}
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          )}
+
+          {showHeader && (
+            <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border-subtle px-4 py-4 sm:px-6">
               <div className="flex min-w-0 flex-1 flex-wrap items-start gap-3">
                 {headerLeading && <div className="shrink-0">{headerLeading}</div>}
                 <div className="min-w-0 flex-1">
@@ -208,14 +234,14 @@ export function DialogModal({
                       {title && (
                         <h2
                           id={titleId}
-                          className="min-w-0 break-words text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg"
+                          className="min-w-0 break-words text-base font-bold tracking-tight text-ink sm:text-lg"
                         >
                           {title}
                         </h2>
                       )}
                       {badge &&
                         (typeof badge === "string" ? (
-                          <span className="inline-flex shrink-0 items-center rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-[11px] font-semibold text-blue-700 dark:border-blue-800/80 dark:bg-blue-950/70 dark:text-blue-300">
+                          <span className="inline-flex shrink-0 items-center rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[11px] font-semibold text-sky-700 dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-300">
                             {badge}
                           </span>
                         ) : (
@@ -226,7 +252,7 @@ export function DialogModal({
                   {subtitle && (
                     <p
                       id={subtitleId}
-                      className="mt-0.5 break-words text-xs leading-relaxed text-slate-500 dark:text-slate-400"
+                      className="mt-0.5 break-words text-xs leading-relaxed text-ink-muted"
                     >
                       {subtitle}
                     </p>
@@ -244,7 +270,7 @@ export function DialogModal({
                   }}
                   disabled={disableClose}
                   aria-label={closeLabel}
-                  className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 text-slate-600 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+                  className={closeButtonClass}
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -253,17 +279,19 @@ export function DialogModal({
           )}
 
           {subheader && (
-            <div className="shrink-0 border-b border-slate-100 bg-slate-50/70 px-4 py-3 dark:border-slate-800 dark:bg-slate-800/50 sm:px-6">
+            <div className="shrink-0 border-b border-border-subtle bg-surface-subtle/60 px-4 py-3 sm:px-6">
               {subheader}
             </div>
           )}
 
-          <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar ${bodyClassName}`}>
+          <div
+            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain custom-scrollbar ${bodyClassName}`.trim()}
+          >
             {children}
           </div>
 
           {footer && (
-            <div className="shrink-0 border-t border-slate-100 bg-slate-50/60 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/80 sm:px-6">
+            <div className="shrink-0 border-t border-border-subtle bg-surface-subtle/50 px-4 py-3 sm:px-6">
               {footer}
             </div>
           )}

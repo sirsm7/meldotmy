@@ -2,27 +2,58 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
-  --color-brand-primary: #2563eb;
-  --color-brand-primary-hover: #1d4ed8;
-  --color-surface-light: #f8fafc;
-  --color-surface-dark: #0f172a;
-  --color-card-dark: #1e293b;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  --color-surface: #f8fafc;
+  --color-surface-elevated: #ffffff;
+  --color-surface-subtle: #f1f5f9;
+  --color-ink: #0f172a;
+  --color-ink-muted: #475569;
+  --color-border-subtle: #e2e8f0;
+  --color-accent: #0369a1;
+  --color-accent-hover: #075985;
+  --color-accent-soft: #e0f2fe;
+}
+
+:root {
+  color-scheme: light;
+  --surface: #f8fafc;
+  --surface-elevated: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --ink: #0f172a;
+  --ink-muted: #475569;
+  --border-subtle: #e2e8f0;
+  --accent: #0369a1;
+  --accent-hover: #075985;
+  --accent-soft: #e0f2fe;
+}
+
+html.dark {
+  color-scheme: dark;
+  --surface: #020617;
+  --surface-elevated: #0f172a;
+  --surface-subtle: #1e293b;
+  --ink: #f1f5f9;
+  --ink-muted: #94a3b8;
+  --border-subtle: #1e293b;
+  --accent: #38bdf8;
+  --accent-hover: #7dd3fc;
+  --accent-soft: #0c4a6e;
+  --color-surface: #020617;
+  --color-surface-elevated: #0f172a;
+  --color-surface-subtle: #1e293b;
+  --color-ink: #f1f5f9;
+  --color-ink-muted: #94a3b8;
+  --color-border-subtle: #1e293b;
+  --color-accent: #38bdf8;
+  --color-accent-hover: #7dd3fc;
+  --color-accent-soft: #0c4a6e;
 }
 
 @layer base {
-  :root {
-    color-scheme: light;
-  }
-
   html {
     scroll-behavior: smooth;
     -webkit-text-size-adjust: 100%;
-  }
-
-  html.dark {
-    color-scheme: dark;
   }
 
   *,
@@ -35,18 +66,13 @@
     min-height: 100dvh;
     margin: 0;
     overflow-x: hidden;
-    background-color: #f8fafc;
-    color: #0f172a;
+    background-color: var(--surface);
+    color: var(--ink);
     font-family: var(--font-sans);
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     transition: background-color 180ms ease, color 180ms ease;
-  }
-
-  html.dark body {
-    background-color: #0f172a;
-    color: #f1f5f9;
   }
 
   input[type="text"],
@@ -89,18 +115,18 @@
   }
 
   html.dark input[type="file"]::file-selector-button {
-    border-color: #475569;
-    background-color: #334155;
+    border-color: #334155;
+    background-color: #1e293b;
     color: #f1f5f9;
   }
 
   html.dark input[type="file"]::file-selector-button:hover {
-    background-color: #475569;
-    border-color: #64748b;
+    background-color: #334155;
+    border-color: #475569;
   }
 
   input[type="checkbox"] {
-    accent-color: #2563eb;
+    accent-color: var(--accent);
     cursor: pointer;
   }
 
@@ -113,22 +139,18 @@
   }
 
   :focus-visible {
-    outline: 2px solid #2563eb;
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
 
-  html.dark :focus-visible {
-    outline-color: #60a5fa;
-  }
-
   dialog::backdrop {
-    background-color: rgba(15, 23, 42, 0.6);
+    background-color: rgba(15, 23, 42, 0.56);
     backdrop-filter: blur(4px);
     animation: fade-in 160ms ease-out;
   }
 
   html.dark dialog::backdrop {
-    background-color: rgba(2, 6, 23, 0.74);
+    background-color: rgba(2, 6, 23, 0.78);
   }
 }
 
@@ -140,95 +162,138 @@
   text-transform: none;
 }
 
-.custom-scrollbar,
-#statsScopeListbox {
+.custom-scrollbar {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
   scrollbar-color: #cbd5e1 #f8fafc;
 }
 
-html.dark .custom-scrollbar,
-html.dark #statsScopeListbox {
-  scrollbar-color: #475569 #1e293b;
+html.dark .custom-scrollbar {
+  scrollbar-color: #334155 #0f172a;
 }
 
-.custom-scrollbar::-webkit-scrollbar,
-#statsScopeListbox::-webkit-scrollbar {
+.custom-scrollbar::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-track,
-#statsScopeListbox::-webkit-scrollbar-track {
+.custom-scrollbar::-webkit-scrollbar-track {
   background: #f8fafc;
 }
 
-html.dark .custom-scrollbar::-webkit-scrollbar-track,
-html.dark #statsScopeListbox::-webkit-scrollbar-track {
-  background: #1e293b;
+html.dark .custom-scrollbar::-webkit-scrollbar-track {
+  background: #0f172a;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb,
-#statsScopeListbox::-webkit-scrollbar-thumb {
+.custom-scrollbar::-webkit-scrollbar-thumb {
   background-color: #cbd5e1;
   border-radius: 9999px;
 }
 
-html.dark .custom-scrollbar::-webkit-scrollbar-thumb,
-html.dark #statsScopeListbox::-webkit-scrollbar-thumb {
-  background-color: #475569;
+html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #334155;
 }
 
-#statsScopeListbox {
-  max-height: min(16rem, 45dvh);
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
-#statsScopeListbox [data-stats-school-option] {
-  min-height: 44px;
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-.progress-track {
+.progress-track,
+.progress-track-emerald,
+.progress-track-blue,
+.progress-track-accent {
   appearance: none;
   -webkit-appearance: none;
   border: 0;
   overflow: hidden;
   border-radius: 9999px;
+  background-color: #e2e8f0;
 }
 
-.progress-track::-webkit-progress-bar {
-  background-color: transparent;
+html.dark .progress-track,
+html.dark .progress-track-emerald,
+html.dark .progress-track-blue,
+html.dark .progress-track-accent {
+  background-color: #1e293b;
+}
+
+.progress-track::-webkit-progress-bar,
+.progress-track-emerald::-webkit-progress-bar,
+.progress-track-blue::-webkit-progress-bar,
+.progress-track-accent::-webkit-progress-bar {
+  background-color: #e2e8f0;
   border-radius: 9999px;
 }
 
-.progress-track::-webkit-progress-value {
-  border-radius: 9999px;
-  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+html.dark .progress-track::-webkit-progress-bar,
+html.dark .progress-track-emerald::-webkit-progress-bar,
+html.dark .progress-track-blue::-webkit-progress-bar,
+html.dark .progress-track-accent::-webkit-progress-bar {
+  background-color: #1e293b;
 }
 
-.progress-track::-moz-progress-bar {
-  border-radius: 9999px;
-  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
+.progress-track::-webkit-progress-value,
 .progress-track-emerald::-webkit-progress-value,
+.progress-track-blue::-webkit-progress-value,
+.progress-track-accent::-webkit-progress-value {
+  border-radius: 9999px;
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-track::-moz-progress-bar,
+.progress-track-emerald::-moz-progress-bar,
+.progress-track-blue::-moz-progress-bar,
+.progress-track-accent::-moz-progress-bar {
+  border-radius: 9999px;
+  transition: width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.progress-track-emerald {
+  background-color: #d1fae5;
+}
+
+.progress-track-emerald::-webkit-progress-bar {
+  background-color: #d1fae5;
+}
+
+html.dark .progress-track-emerald {
+  background-color: #064e3b;
+}
+
+html.dark .progress-track-emerald::-webkit-progress-bar {
+  background-color: #064e3b;
+}
+
+.progress-track-emerald::-webkit-progress-value {
+  background-color: #059669;
+}
+
 .progress-track-emerald::-moz-progress-bar {
   background-color: #059669;
 }
 
-html.dark .progress-track-emerald::-webkit-progress-value,
+html.dark .progress-track-emerald::-webkit-progress-value {
+  background-color: #10b981;
+}
+
 html.dark .progress-track-emerald::-moz-progress-bar {
   background-color: #10b981;
 }
 
 .progress-track-blue::-webkit-progress-value,
-.progress-track-blue::-moz-progress-bar {
-  background-color: #2563eb;
+.progress-track-accent::-webkit-progress-value {
+  background-color: var(--accent);
 }
 
-html.dark .progress-track-blue::-webkit-progress-value,
-html.dark .progress-track-blue::-moz-progress-bar {
-  background-color: #3b82f6;
+.progress-track-blue::-moz-progress-bar,
+.progress-track-accent::-moz-progress-bar {
+  background-color: var(--accent);
 }
 
 .animate-fade-in {
@@ -299,9 +364,21 @@ html.dark .skeleton-shimmer {
     scroll-behavior: auto;
   }
 
-  body,
+  body {
+    transition: none;
+  }
+
   .progress-track::-webkit-progress-value,
-  .progress-track::-moz-progress-bar {
+  .progress-track-emerald::-webkit-progress-value,
+  .progress-track-blue::-webkit-progress-value,
+  .progress-track-accent::-webkit-progress-value {
+    transition: none;
+  }
+
+  .progress-track::-moz-progress-bar,
+  .progress-track-emerald::-moz-progress-bar,
+  .progress-track-blue::-moz-progress-bar,
+  .progress-track-accent::-moz-progress-bar {
     transition: none;
   }
 

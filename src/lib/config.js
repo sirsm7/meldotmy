@@ -82,23 +82,22 @@ async function loadEnvironmentConfig() {
     throw new Error(detail);
   }
 
-  const supabaseUrl = typeof payload.SUPABASE_URL === "string" ? payload.SUPABASE_URL.trim() : "";
+  const supabaseUrl = typeof payload.SUPABASE_URL === "string"
+    ? payload.SUPABASE_URL.trim().replace(/\/+$/, "")
+    : "";
   const supabaseAnonKey = typeof payload.SUPABASE_ANON_KEY === "string" ? payload.SUPABASE_ANON_KEY.trim() : "";
   const supabaseSchema = typeof payload.SUPABASE_SCHEMA === "string" ? payload.SUPABASE_SCHEMA.trim() : "";
   const turnstileSiteKey = typeof payload.TURNSTILE_SITE_KEY === "string" ? payload.TURNSTILE_SITE_KEY.trim() : "";
 
-  if (!supabaseUrl || !supabaseAnonKey) {
-    throw new Error("Pemboleh ubah SUPABASE_URL atau SUPABASE_ANON_KEY tiada atau kosong.");
+  if (!supabaseUrl || !supabaseAnonKey || !supabaseSchema) {
+    throw new Error("Pemboleh ubah SUPABASE_URL, SUPABASE_ANON_KEY atau SUPABASE_SCHEMA tiada atau kosong.");
   }
 
   const frozenEnv = {
     SUPABASE_URL: supabaseUrl,
-    SUPABASE_ANON_KEY: supabaseAnonKey
+    SUPABASE_ANON_KEY: supabaseAnonKey,
+    SUPABASE_SCHEMA: supabaseSchema
   };
-
-  if (supabaseSchema) {
-    frozenEnv.SUPABASE_SCHEMA = supabaseSchema;
-  }
 
   if (turnstileSiteKey) {
     frozenEnv.TURNSTILE_SITE_KEY = turnstileSiteKey;
@@ -121,6 +120,9 @@ export async function getSupabase() {
   }
 
   const clientOptions = {
+    db: {
+      schema: env.SUPABASE_SCHEMA
+    },
     auth: {
       persistSession: true,
       autoRefreshToken: true,
@@ -129,10 +131,6 @@ export async function getSupabase() {
       storage: createSafeAuthStorage()
     }
   };
-
-  if (env.SUPABASE_SCHEMA) {
-    clientOptions.db = { schema: env.SUPABASE_SCHEMA };
-  }
 
   supabaseClientInstance = createClient(
     env.SUPABASE_URL,

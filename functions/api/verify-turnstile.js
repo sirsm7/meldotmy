@@ -1,12 +1,14 @@
 const SITEVERIFY_ENDPOINT = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 const VERIFY_TIMEOUT_MS = 10000;
+const MAX_BODY_BYTES = 4096;
+const MAX_TOKEN_LENGTH = 2048;
 
 function jsonResponse(payload, status) {
   return new Response(JSON.stringify(payload), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": "no-store, no-cache, must-revalidate",
+      "Cache-Control": "no-cache, no-store, must-revalidate",
       "Pragma": "no-cache",
       "X-Content-Type-Options": "nosniff",
       "X-Robots-Tag": "noindex, nofollow"
@@ -102,15 +104,45 @@ export async function onRequestPost(context) {
     return jsonResponse(
       {
         ok: false,
-        error: "Konfigurasi pengesahan keselamatan pelayan (TURNSTILE_SECRET_KEY) belum ditetapkan."
+        error: "Konfigurasi pengesahan keselamatan pelayan tidak lengkap."
       },
       500
     );
   }
 
-  let body = null;
+  const rawContentType = request.headers.get("Content-Type") || "";
+  const contentType = rawContentType.split(";")[0].trim().toLowerCase();
+  if (contentType !== "application/json") {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Format permintaan pengesahan keselamatan tidak sah."
+      },
+      400
+    );
+  }
+
+  const declaredLength = request.headers.get("Content-Length");
+  if (declaredLength !== null && declaredLength.trim() !== "") {
+    const parsedLength = Number(declaredLength);
+    if (
+      !Number.isFinite(parsedLength) ||
+      parsedLength < 0 ||
+      parsedLength > MAX_BODY_BYTES
+    ) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: "Format data pengesahan keselamatan tidak sah."
+        },
+        400
+      );
+    }
+  }
+
+  let rawBody = "";
   try {
-    body = await context.request.json();
+    rawBody = await request.text();
   } catch (_) {
     return jsonResponse(
       {
@@ -121,8 +153,41 @@ export async function onRequestPost(context) {
     );
   }
 
-  const token = body && typeof body.token === "string" ? body.token.trim() : "";
-  if (!token || token.length > 2048) {
+  if (!rawBody || new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Format data pengesahan keselamatan tidak sah."
+      },
+      400
+    );
+  }
+
+  let body = null;
+  try {
+    body = JSON.parse(rawBody);
+  } catch (_) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Format permintaan pengesahan keselamatan tidak sah."
+      },
+      400
+    );
+  }
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: "Format permintaan pengesahan keselamatan tidak sah."
+      },
+      400
+    );
+  }
+
+  const token = typeof body.token === "string" ? body.token.trim() : "";
+  if (!token || token.length > MAX_TOKEN_LENGTH) {
     return jsonResponse(
       {
         ok: false,
@@ -136,7 +201,7 @@ export async function onRequestPost(context) {
   formBody.set("secret", secretKey);
   formBody.set("response", token);
 
-  const clientIp = context.request.headers.get("CF-Connecting-IP");
+  const clientIp = request.headers.get("CF-Connecting-IP");
   if (clientIp && clientIp.trim() !== "") {
     formBody.set("remoteip", clientIp.trim());
   }
@@ -191,14 +256,10 @@ export async function onRequestPost(context) {
   }
 
   if (!verifyRes.ok || !outcome || outcome.success !== true) {
-    const errorCodes = outcome && Array.isArray(outcome["error-codes"])
-      ? outcome["error-codes"]
-      : [];
     return jsonResponse(
       {
         ok: false,
-        error: "Pengesahan keselamatan (CAPTCHA) gagal atau telah tamat tempoh. Sila cuba semula.",
-        codes: errorCodes
+        error: "Pengesahan keselamatan (CAPTCHA) gagal atau telah tamat tempoh. Sila cuba semula."
       },
       403
     );

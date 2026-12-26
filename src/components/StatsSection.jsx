@@ -10,6 +10,7 @@ import {
   X
 } from "lucide-react";
 import { filterMatchingSchools, formatNumber } from "../lib/formatters";
+import { SkeletonStat } from "./Skeleton";
 
 function toSafeCount(value) {
   const num = Number(value || 0);
@@ -19,14 +20,7 @@ function toSafeCount(value) {
   return num;
 }
 
-function StatSkeleton({ className = "h-7 w-20" }) {
-  return (
-    <div
-      aria-hidden="true"
-      className={`rounded-lg bg-slate-200/80 motion-safe:skeleton-shimmer dark:bg-slate-700/70 ${className}`}
-    />
-  );
-}
+
 
 export function StatsSection({
   schools = [],
@@ -251,23 +245,26 @@ export function StatsSection({
   return (
     <section
       aria-labelledby={headingId}
-      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors duration-150 dark:border-slate-800 dark:bg-slate-900 sm:p-6"
+      className="@container rounded-2xl border border-slate-200/80 bg-white shadow-xs transition-colors duration-150 dark:border-slate-800 dark:bg-slate-900"
     >
-      <div className="flex flex-col gap-3 border-b border-slate-100 pb-4 dark:border-slate-800 lg:flex-row lg:items-end lg:justify-between">
+      <div className="flex flex-col gap-3.5 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800 sm:px-6 @4xl:flex-row @4xl:items-end @4xl:justify-between">
         <div className="min-w-0">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+            Statistik Langsung
+          </p>
           <h2
             id={headingId}
-            className="text-base font-bold text-slate-900 dark:text-slate-100 sm:text-lg"
+            className="mt-0.5 text-base font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-lg"
           >
             Ringkasan Status Pengesahan
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
+          <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400 sm:text-sm">
             Statistik agregat pengesahan makluman emel mengikut keseluruhan negeri atau sekolah.
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <div ref={containerRef} className="relative w-full min-w-0 sm:w-80">
+        <div className="flex flex-col gap-2 @md:flex-row @md:items-center">
+          <div ref={containerRef} className="relative w-full min-w-0 @md:flex-1 @4xl:w-80 @4xl:flex-none">
             <label htmlFor={inputId} className="sr-only">
               Carian dan Tapisan Skop Statistik Sekolah
             </label>
@@ -294,7 +291,7 @@ export function StatsSection({
               onBlur={handleInputBlur}
               onKeyDown={handleInputKeyDown}
               placeholder={placeholderText}
-              className={`scope-combobox-input min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 text-sm text-slate-800 placeholder:text-slate-500 transition-colors duration-150 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-blue-400 ${
+              className={`scope-combobox-input min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 text-base text-slate-900 placeholder:text-slate-500 transition-colors duration-150 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-sky-400 dark:focus:ring-sky-400/25 sm:text-sm ${
                 inputValue || selectedSchool ? "pr-11" : "pr-3.5"
               }`}
             />
@@ -304,7 +301,7 @@ export function StatsSection({
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={handleClearScope}
                 aria-label="Kosongkan tapisan sekolah"
-                className="absolute top-1/2 right-0 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-r-xl text-slate-400 transition-colors duration-150 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-400 dark:hover:text-slate-100"
+                className="absolute top-1/2 right-0 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-r-xl text-slate-400 transition-colors duration-150 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 dark:text-slate-400 dark:hover:text-slate-100 dark:focus-visible:ring-sky-400"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -316,9 +313,9 @@ export function StatsSection({
                 id={listboxId}
                 role="listbox"
                 aria-label="Senarai Sekolah Negeri Melaka"
-                className="custom-scrollbar absolute right-0 left-0 z-30 mt-1.5 max-h-[min(16rem,45dvh)] overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white shadow-lg motion-safe:animate-fade-in dark:border-slate-700 dark:bg-slate-900"
+                className="custom-scrollbar absolute right-0 left-0 z-30 mt-1.5 max-h-[min(16rem,45dvh)] overflow-y-auto overscroll-contain rounded-xl border border-slate-200/90 bg-white shadow-lg motion-safe:animate-fade-in dark:border-slate-700 dark:bg-slate-900"
               >
-                <div className="sticky top-0 z-10 border-b border-slate-100 bg-slate-50 px-3.5 py-2 text-[11px] font-semibold text-slate-500 tabular-nums dark:border-slate-800 dark:bg-slate-800/95 dark:text-slate-400">
+                <div className="sticky top-0 z-10 border-b border-slate-200/80 bg-slate-50 px-3.5 py-2 text-[11px] font-semibold text-slate-600 tabular-nums dark:border-slate-800 dark:bg-slate-800/95 dark:text-slate-300">
                   {matches.length > 0
                     ? `Paparan: ${formatNumber(matches.length)} daripada ${formatNumber(schools.length)} sekolah`
                     : "Tiada sekolah sepadan ditemui"}
@@ -332,10 +329,10 @@ export function StatsSection({
                   aria-selected={selectedSchool === ""}
                   onMouseDown={(event) => event.preventDefault()}
                   onClick={() => handleSelectSchool("")}
-                  className={`flex min-h-[44px] w-full items-center border-b border-slate-100 px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 focus:outline-none tabular-nums dark:border-slate-800 sm:text-sm ${
+                  className={`flex min-h-[44px] w-full items-center border-b border-slate-200/70 px-3.5 py-2.5 text-left text-xs font-semibold transition-colors duration-150 focus:outline-none tabular-nums dark:border-slate-800 sm:text-sm ${
                     activeIndex === 0
-                      ? "bg-blue-50 text-blue-800 dark:bg-blue-950/70 dark:text-blue-200"
-                      : "text-blue-700 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/50"
+                      ? "bg-sky-50 text-sky-900 dark:bg-sky-950/70 dark:text-sky-200"
+                      : "text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/50"
                   }`}
                 >
                   {placeholderText}
@@ -357,10 +354,10 @@ export function StatsSection({
                       onClick={() => handleSelectSchool(schoolName)}
                       className={`flex min-h-[44px] w-full items-center px-3.5 py-2.5 text-left text-xs transition-colors duration-150 focus:outline-none sm:text-sm ${
                         isActive
-                          ? "bg-blue-50 font-semibold text-blue-800 dark:bg-blue-950/70 dark:text-blue-200"
+                          ? "bg-sky-50 font-semibold text-sky-900 dark:bg-sky-950/70 dark:text-sky-200"
                           : isSelected
-                            ? "bg-slate-50 font-semibold text-blue-700 hover:bg-blue-50 dark:bg-slate-800/70 dark:text-blue-300 dark:hover:bg-blue-950/50"
-                            : "font-medium text-slate-800 hover:bg-blue-50 hover:text-blue-800 dark:text-slate-200 dark:hover:bg-blue-950/50 dark:hover:text-blue-200"
+                            ? "bg-slate-50 font-semibold text-sky-700 hover:bg-sky-50 dark:bg-slate-800/70 dark:text-sky-400 dark:hover:bg-sky-950/50"
+                            : "font-medium text-slate-800 hover:bg-sky-50 hover:text-sky-900 dark:text-slate-200 dark:hover:bg-sky-950/50 dark:hover:text-sky-200"
                       }`}
                     >
                       {schoolName}
@@ -375,7 +372,7 @@ export function StatsSection({
             type="button"
             disabled={isBusy}
             onClick={() => onRefresh?.()}
-            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
           >
             <RefreshCw
               className={`h-3.5 w-3.5 ${isBusy ? "motion-safe:animate-spin" : ""}`}
@@ -386,27 +383,26 @@ export function StatsSection({
         </div>
       </div>
 
-      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-slate-700/80 dark:bg-slate-800/60">
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-b-2xl bg-slate-200/80 dark:bg-slate-800 @sm:grid-cols-2 @4xl:grid-cols-4">
+        <div className="min-w-0 bg-white p-4 dark:bg-slate-900 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
               Jumlah Akaun Emel
             </p>
-            <Building2 className="h-4 w-4 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+            <Building2 className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
           </div>
           {showSkeleton ? (
-            <div className="mt-2 space-y-2">
-              <StatSkeleton className="h-7 w-24" />
-              <StatSkeleton className="h-3.5 w-20" />
+            <div className="mt-2">
+              <SkeletonStat valueClassName="h-7 w-24" metaClassName="h-3.5 w-20" />
             </div>
           ) : (
             <>
-              <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums dark:text-slate-100">
+              <p className="mt-1.5 text-2xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-slate-100">
                 {formatNumber(totalPengguna)}
               </p>
-              <p className="mt-1 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+              <p className="mt-1 text-xs text-slate-600 tabular-nums dark:text-slate-400">
                 Sekolah:{" "}
-                <span className="font-semibold text-slate-700 dark:text-slate-200">
+                <span className="font-semibold text-slate-800 dark:text-slate-200">
                   {formatNumber(totalSekolah)}
                 </span>
               </p>
@@ -416,9 +412,9 @@ export function StatsSection({
 
         <div
           {...sudahCardInteractiveProps}
-          className={`rounded-xl border border-emerald-200/90 bg-emerald-50/60 p-4 transition-colors duration-150 dark:border-emerald-800/60 dark:bg-emerald-950/35 ${
+          className={`min-w-0 bg-emerald-50/45 p-4 transition-colors duration-150 dark:bg-emerald-950/25 sm:p-5 ${
             isAdmin
-              ? "cursor-pointer hover:border-emerald-400 hover:bg-emerald-50 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 active:scale-[0.99] dark:hover:border-emerald-500/80 dark:hover:bg-emerald-950/55"
+              ? "cursor-pointer hover:bg-emerald-50/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600 motion-safe:active:scale-[0.99] dark:hover:bg-emerald-950/50 dark:focus-visible:ring-emerald-400"
               : ""
           }`}
         >
@@ -427,19 +423,18 @@ export function StatsSection({
               Sudah Maklum
             </p>
             <CheckCircle2
-              className="h-4 w-4 text-emerald-600 dark:text-emerald-400"
+              className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400"
               aria-hidden="true"
             />
           </div>
           {showSkeleton ? (
-            <div className="mt-2 space-y-2.5">
-              <StatSkeleton className="h-7 w-24" />
-              <StatSkeleton className="h-2 w-full rounded-full" />
+            <div className="mt-2">
+              <SkeletonStat valueClassName="h-7 w-24" showBar />
             </div>
           ) : (
             <>
-              <div className="mt-1 flex items-baseline justify-between gap-2">
-                <p className="text-2xl font-bold text-emerald-700 tabular-nums dark:text-emerald-300">
+              <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                <p className="text-2xl font-bold tracking-tight text-emerald-700 tabular-nums dark:text-emerald-300">
                   {formatNumber(totalSudah)}
                 </p>
                 <span className="text-xs font-semibold text-emerald-700 tabular-nums dark:text-emerald-300">
@@ -450,7 +445,7 @@ export function StatsSection({
                 max={100}
                 value={percentageFixed}
                 aria-label="Peratus pengesahan makluman"
-                className="progress-track-emerald mt-2.5 block h-2 w-full overflow-hidden rounded-full"
+                className="progress-track progress-track-emerald mt-2.5 block h-2 w-full overflow-hidden rounded-full bg-emerald-100/90 dark:bg-emerald-950/70"
               />
               {isAdmin && (
                 <p className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">
@@ -464,9 +459,9 @@ export function StatsSection({
 
         <div
           {...belumCardInteractiveProps}
-          className={`rounded-xl border border-amber-200/90 bg-amber-50/60 p-4 transition-colors duration-150 dark:border-amber-800/60 dark:bg-amber-950/35 ${
+          className={`min-w-0 bg-amber-50/45 p-4 transition-colors duration-150 dark:bg-amber-950/25 sm:p-5 ${
             isAdmin
-              ? "cursor-pointer hover:border-amber-400 hover:bg-amber-50 hover:shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:scale-[0.99] dark:hover:border-amber-500/80 dark:hover:bg-amber-950/55"
+              ? "cursor-pointer hover:bg-amber-50/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-amber-600 motion-safe:active:scale-[0.99] dark:hover:bg-amber-950/50 dark:focus-visible:ring-amber-400"
               : ""
           }`}
         >
@@ -474,19 +469,18 @@ export function StatsSection({
             <p className="text-xs font-medium text-amber-800 dark:text-amber-300">
               Belum Maklum
             </p>
-            <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+            <Clock className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
           </div>
           {showSkeleton ? (
-            <div className="mt-2 space-y-2">
-              <StatSkeleton className="h-7 w-24" />
-              <StatSkeleton className="h-3.5 w-32" />
+            <div className="mt-2">
+              <SkeletonStat valueClassName="h-7 w-24" metaClassName="h-3.5 w-28" />
             </div>
           ) : (
             <>
-              <p className="mt-1 text-2xl font-bold text-amber-700 tabular-nums dark:text-amber-300">
+              <p className="mt-1.5 text-2xl font-bold tracking-tight text-amber-700 tabular-nums dark:text-amber-300">
                 {formatNumber(totalBelum)}
               </p>
-              <p className="mt-1 text-xs text-amber-800/85 dark:text-amber-200/80">
+              <p className="mt-1 text-xs text-amber-800/90 dark:text-amber-200/85">
                 Menunggu semakan pengguna
               </p>
               {isAdmin && (
@@ -499,27 +493,38 @@ export function StatsSection({
           )}
         </div>
 
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/80 p-4 dark:border-slate-700/80 dark:bg-slate-800/60">
+        <div className="min-w-0 bg-white p-4 dark:bg-slate-900 sm:p-5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-xs font-medium text-slate-600 dark:text-slate-300">
               Pecahan Kategori
             </p>
-            <Users className="h-4 w-4 text-slate-400 dark:text-slate-500" aria-hidden="true" />
+            <Users className="h-4 w-4 shrink-0 text-slate-400 dark:text-slate-500" aria-hidden="true" />
           </div>
           {showSkeleton ? (
-            <div className="mt-2 space-y-2">
-              <StatSkeleton className="h-4 w-36" />
-              <StatSkeleton className="h-4 w-36" />
+            <div className="mt-2">
+              <SkeletonStat valueClassName="h-4 w-32" metaClassName="h-4 w-28" />
             </div>
           ) : (
-            <div className="mt-2 space-y-1.5">
-              <p className="text-xs text-slate-700 tabular-nums dark:text-slate-200">
-                <span className="font-semibold text-indigo-700 dark:text-indigo-300">Guru:</span>{" "}
-                {formatNumber(guruSudah)} / {formatNumber(totalGuru)} maklum
+            <div className="mt-2.5 space-y-1.5">
+              <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-slate-700 tabular-nums dark:text-slate-200">
+                <span className="font-semibold text-indigo-700 dark:text-indigo-300">Guru</span>
+                <span>
+                  <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                    {formatNumber(guruSudah)}
+                  </strong>
+                  {" / "}
+                  {formatNumber(totalGuru)} maklum
+                </span>
               </p>
-              <p className="text-xs text-slate-700 tabular-nums dark:text-slate-200">
-                <span className="font-semibold text-sky-700 dark:text-sky-300">Pelajar:</span>{" "}
-                {formatNumber(pelajarSudah)} / {formatNumber(totalPelajar)} maklum
+              <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-slate-700 tabular-nums dark:text-slate-200">
+                <span className="font-semibold text-sky-700 dark:text-sky-400">Pelajar</span>
+                <span>
+                  <strong className="font-semibold text-slate-900 dark:text-slate-100">
+                    {formatNumber(pelajarSudah)}
+                  </strong>
+                  {" / "}
+                  {formatNumber(totalPelajar)} maklum
+                </span>
               </p>
             </div>
           )}

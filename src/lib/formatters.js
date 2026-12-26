@@ -172,11 +172,22 @@ export async function writeTextToClipboard(textValue) {
 }
 
 export function escapeCsvCell(value) {
-  const str = String(value === null || value === undefined ? "" : value);
-  if (str.includes("\"") || str.includes(",") || str.includes("\n") || str.includes("\r")) {
-    return "\"" + str.replace(/"/g, "\"\"") + "\"";
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value);
   }
-  return str;
+  const str = String(value === null || value === undefined ? "" : value);
+  const safeStr = /^[=+\-@\t\r]/.test(str) || /^\s+[=+\-@]/.test(str)
+    ? "'" + str
+    : str;
+  if (
+    safeStr.includes("\"") ||
+    safeStr.includes(",") ||
+    safeStr.includes("\n") ||
+    safeStr.includes("\r")
+  ) {
+    return "\"" + safeStr.replace(/"/g, "\"\"") + "\"";
+  }
+  return safeStr;
 }
 
 export function triggerFileDownload(blob, filename) {
@@ -192,7 +203,7 @@ export function triggerFileDownload(blob, filename) {
   } finally {
     window.setTimeout(() => {
       URL.revokeObjectURL(objectUrl);
-    }, 0);
+    }, 1500);
   }
 }
 

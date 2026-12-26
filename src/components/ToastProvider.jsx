@@ -20,9 +20,9 @@ const TONE_CONFIG = Object.freeze({
     Icon: CheckCircle2
   },
   error: {
-    container: "border-red-200/90 border-l-4 border-l-red-600 dark:border-red-800/80 dark:border-l-red-500",
-    iconWrap: "bg-red-50 text-red-700 dark:bg-red-950/80 dark:text-red-300",
-    title: "text-red-950 dark:text-red-100",
+    container: "border-rose-200/90 border-l-4 border-l-rose-600 dark:border-rose-800/80 dark:border-l-rose-500",
+    iconWrap: "bg-rose-50 text-rose-700 dark:bg-rose-950/80 dark:text-rose-300",
+    title: "text-rose-950 dark:text-rose-100",
     Icon: AlertCircle
   },
   warning: {
@@ -32,9 +32,9 @@ const TONE_CONFIG = Object.freeze({
     Icon: AlertTriangle
   },
   info: {
-    container: "border-blue-200/90 border-l-4 border-l-blue-600 dark:border-blue-800/80 dark:border-l-blue-500",
-    iconWrap: "bg-blue-50 text-blue-700 dark:bg-blue-950/80 dark:text-blue-300",
-    title: "text-blue-950 dark:text-blue-100",
+    container: "border-sky-200/90 border-l-4 border-l-sky-700 dark:border-sky-800/80 dark:border-l-sky-400",
+    iconWrap: "bg-sky-50 text-sky-700 dark:bg-sky-950/80 dark:text-sky-300",
+    title: "text-sky-950 dark:text-sky-100",
     Icon: Info
   }
 });
@@ -123,9 +123,12 @@ function ToastItem({ item, onDismiss, onPause, onResume }) {
           onResume(item.id);
         }
       }}
-      className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border bg-white/95 p-3.5 shadow-lg backdrop-blur-sm transition-colors duration-150 motion-safe:animate-fade-up dark:bg-slate-900/95 ${tone.container}`}
+      className={`pointer-events-auto flex w-full max-w-sm items-start gap-3 rounded-2xl border bg-surface-elevated/95 p-3.5 shadow-md backdrop-blur-sm transition-colors duration-150 motion-safe:animate-fade-up ${tone.container}`}
     >
-      <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone.iconWrap}`} aria-hidden="true">
+      <div
+        className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${tone.iconWrap}`}
+        aria-hidden="true"
+      >
         <IconComponent className="h-4 w-4" strokeWidth={2} />
       </div>
 
@@ -136,12 +139,12 @@ function ToastItem({ item, onDismiss, onPause, onResume }) {
           </p>
         )}
         {item.message && (
-          <p className="break-words text-xs leading-relaxed text-slate-700 tabular-nums dark:text-slate-200">
+          <p className="break-words text-xs leading-relaxed text-ink tabular-nums">
             {item.message}
           </p>
         )}
         {item.details.length > 0 && (
-          <ul className="list-disc space-y-0.5 pl-4 text-[11px] leading-snug text-slate-600 tabular-nums dark:text-slate-300">
+          <ul className="list-disc space-y-0.5 pl-4 text-[11px] leading-snug text-ink-muted tabular-nums">
             {item.details.map((line, index) => (
               <li key={`${item.id}-d-${index}`} className="break-words">
                 {line}
@@ -155,7 +158,7 @@ function ToastItem({ item, onDismiss, onPause, onResume }) {
         type="button"
         onClick={() => onDismiss(item.id)}
         aria-label="Tutup pemberitahuan"
-        className="-my-1.5 -mr-1.5 flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-slate-500 transition-colors duration-150 hover:bg-slate-100 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+        className="-my-1.5 -mr-1.5 flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl text-ink-muted transition-colors duration-150 hover:bg-surface-subtle hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface-elevated motion-safe:active:scale-[0.98]"
       >
         <X className="h-4 w-4" aria-hidden="true" />
       </button>
@@ -297,7 +300,7 @@ export function ToastProvider({ children }) {
         <div
           role="region"
           aria-label="Pemberitahuan sistem"
-          className="pointer-events-none fixed inset-x-0 bottom-4 z-[60] flex flex-col items-center gap-2.5 px-4 sm:inset-x-auto sm:right-5 sm:bottom-5 sm:items-end sm:px-0"
+          className="pointer-events-none fixed inset-x-0 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-[60] flex flex-col items-center gap-2.5 pl-[calc(1rem+env(safe-area-inset-left))] pr-[calc(1rem+env(safe-area-inset-right))] sm:inset-x-auto sm:right-[calc(1.25rem+env(safe-area-inset-right))] sm:bottom-[calc(1.25rem+env(safe-area-inset-bottom))] sm:items-end sm:pl-0 sm:pr-0"
         >
           {toasts.map((item) => (
             <ToastItem

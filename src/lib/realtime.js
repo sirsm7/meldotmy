@@ -221,11 +221,12 @@ export async function subscribe() {
       setStatus("connecting");
 
       const env = getEnv();
-      const activeSchema = env &&
-        typeof env.SUPABASE_SCHEMA === "string" &&
-        env.SUPABASE_SCHEMA.trim() !== ""
+      const activeSchema = env && typeof env.SUPABASE_SCHEMA === "string"
         ? env.SUPABASE_SCHEMA.trim()
-        : "public";
+        : "";
+      if (!activeSchema) {
+        throw new Error("Pemboleh ubah SUPABASE_SCHEMA tiada atau kosong.");
+      }
 
       const channel = supabaseRef.channel(CHANNEL_NAME);
 

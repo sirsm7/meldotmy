@@ -11,6 +11,13 @@ export const REQUIRED_HEADERS = Object.freeze([
 ]);
 
 export const CSV_BATCH_SIZE = 1000;
+export const MAX_CSV_FILE_BYTES = 25 * 1024 * 1024;
+
+const ALLOWED_CSV_MIME_TYPES = Object.freeze([
+  "text/csv",
+  "application/csv",
+  "application/vnd.ms-excel"
+]);
 
 let activeImportController = null;
 let importInProgress = false;
@@ -160,8 +167,22 @@ export async function importCsvFile(file, options = {}) {
   }
 
   const fileName = typeof file.name === "string" ? file.name.trim() : "";
-  if (!/\.csv$/i.test(fileName)) {
+  const rawFileType = typeof file.type === "string" ? file.type : "";
+  const fileType = rawFileType.split(";")[0].trim().toLowerCase();
+  const hasCsvExt = /\.csv$/i.test(fileName);
+  const hasCsvMime = fileType === "" || ALLOWED_CSV_MIME_TYPES.includes(fileType);
+
+  if (!hasCsvExt || !hasCsvMime) {
     throw new Error("Format fail tidak sah. Sila muat naik fail berformat .csv sahaja.");
+  }
+
+  const fileSize = typeof file.size === "number" ? file.size : -1;
+  if (!Number.isFinite(fileSize) || fileSize <= 0) {
+    throw new Error("Fail CSV kosong atau saiz fail tidak sah.");
+  }
+
+  if (fileSize > MAX_CSV_FILE_BYTES) {
+    throw new Error("Saiz fail CSV melebihi had maksimum 25 MB yang dibenarkan.");
   }
 
   const opts = options && typeof options === "object" ? options : {};
@@ -319,6 +340,9 @@ export async function importCsvFile(file, options = {}) {
         }
         if (step.value) {
           bytesProcessed += step.value.byteLength;
+          if (bytesProcessed > MAX_CSV_FILE_BYTES) {
+            throw new Error("Saiz fail CSV melebihi had maksimum 25 MB yang dibenarkan.");
+          }
           const decoded = decoder.decode(step.value, { stream: true });
           await consumeTextChunk(decoded);
         }

@@ -6,6 +6,12 @@ export const APP_IDENTIFIER = "meldotmy-portal";
 export const SCHEMA_VERSION = "1.0";
 export const EXPORT_PAGE_SIZE = 1000;
 export const IMPORT_BATCH_SIZE = 400;
+export const MAX_JSON_FILE_BYTES = 50 * 1024 * 1024;
+
+const ALLOWED_JSON_MIME_TYPES = Object.freeze([
+  "application/json",
+  "text/json"
+]);
 
 export const DEFAULT_TABLE_ORDER = Object.freeze([
   "meldotmy_sekolah",
@@ -260,8 +266,20 @@ function validateAndNormalizeBackup(rawJson, schemaMap) {
   }
 
   const metadata = rawJson.metadata;
-  if (!metadata || typeof metadata !== "object") {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) {
     throw new Error("Bahagian metadata tiada dalam fail sandaran JSON.");
+  }
+
+  if (metadata.app !== APP_IDENTIFIER) {
+    throw new Error(
+      "Pengenal aplikasi (metadata.app) tidak sepadan dengan portal meldotmy."
+    );
+  }
+
+  if (metadata.schema_version !== SCHEMA_VERSION) {
+    throw new Error(
+      "Versi skema sandaran (metadata.schema_version) tidak disokong."
+    );
   }
 
   if (!Array.isArray(metadata.table_order) || metadata.table_order.length === 0) {
@@ -518,13 +536,23 @@ export async function importBackupJson(file, options = {}) {
   }
 
   const fileName = typeof file.name === "string" ? file.name.trim() : "";
-  const fileType = typeof file.type === "string" ? file.type.trim().toLowerCase() : "";
+  const rawFileType = typeof file.type === "string" ? file.type : "";
+  const fileType = rawFileType.split(";")[0].trim().toLowerCase();
   const hasJsonExt = /\.json$/i.test(fileName);
   const hasJsonMime =
-    fileType === "" || fileType === "application/json" || fileType === "text/json";
+    fileType === "" || ALLOWED_JSON_MIME_TYPES.includes(fileType);
 
   if (!hasJsonExt || !hasJsonMime) {
     throw new Error("Format fail tidak sah. Hanya fail .json (application/json) dibenarkan.");
+  }
+
+  const fileSize = typeof file.size === "number" ? file.size : -1;
+  if (!Number.isFinite(fileSize) || fileSize <= 0) {
+    throw new Error("Fail sandaran JSON kosong atau saiz fail tidak sah.");
+  }
+
+  if (fileSize > MAX_JSON_FILE_BYTES) {
+    throw new Error("Saiz fail sandaran JSON melebihi had maksimum 50 MB yang dibenarkan.");
   }
 
   const opts = options && typeof options === "object" ? options : {};
@@ -535,7 +563,12 @@ export async function importBackupJson(file, options = {}) {
   operationInProgress = true;
 
   try {
-    emitProgress(onProgress, "import", "Membaca dan mengesahkan fail JSON...", 5);
+    emitProgress(onProgress, "import", "Mengesahkan kelayakan Super Admin...", 2);
+    await envReady;
+    await ensureSuperAdminAuthorized();
+    throwIfAborted(controller.signal);
+
+    emitProgress(onProgress, "import", "Membaca dan mengesahkan fail JSON...", 6);
     const rawText = await file.text();
     throwIfAborted(controller.signal);
 
@@ -545,10 +578,6 @@ export async function importBackupJson(file, options = {}) {
     } catch (_) {
       throw new Error("Sintaks fail JSON rosak atau tidak dapat dihuraikan.");
     }
-
-    await envReady;
-    await ensureSuperAdminAuthorized();
-    throwIfAborted(controller.signal);
 
     const supabase = await getSupabase();
     const schemaMap = buildSchemaMap();
