@@ -1,15 +1,9 @@
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
   CheckCircle2,
   Info,
-  Loader2,
-  LogIn,
-  LogOut,
-  Moon,
-  ShieldCheck,
-  Sun,
   X
 } from "lucide-react";
 import {
@@ -31,9 +25,11 @@ import {
   trackRecord
 } from "./lib/realtime";
 import { ToastProvider, useToast } from "./components/ToastProvider";
+import { PortalHeader } from "./components/PortalHeader";
+import { PortalFooter } from "./components/PortalFooter";
 import { StatsSection } from "./components/StatsSection";
 import { SearchSection } from "./components/SearchSection";
-import { HELPDESK_CHANNELS, HelpdeskSection } from "./components/HelpdeskSection";
+import { HelpdeskSection } from "./components/HelpdeskSection";
 import { AdminLoginModal } from "./components/AdminLoginModal";
 import { AdminDrilldownModal } from "./components/AdminDrilldownModal";
 import { CsvUploadPanel } from "./components/CsvUploadPanel";
@@ -46,7 +42,7 @@ const STATS_CACHE_TTL_MS = 2 * 60 * 1000;
 
 const BANNER_STYLES = Object.freeze({
   info: {
-    box: "border-blue-200/90 bg-blue-50/90 text-blue-900 dark:border-blue-800/80 dark:bg-blue-950/50 dark:text-blue-200",
+    box: "border-sky-200/90 bg-sky-50/90 text-sky-900 dark:border-sky-800/80 dark:bg-sky-950/50 dark:text-sky-200",
     Icon: Info
   },
   success: {
@@ -58,43 +54,12 @@ const BANNER_STYLES = Object.freeze({
     Icon: AlertTriangle
   },
   error: {
-    box: "border-red-200/90 bg-red-50/90 text-red-900 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-200",
+    box: "border-rose-200/90 bg-rose-50/90 text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/50 dark:text-rose-200",
     Icon: AlertCircle
   }
 });
 
-const REALTIME_STATUS_CONFIG = Object.freeze({
-  connected: {
-    label: "Segerak Langsung",
-    badge: "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/80 dark:bg-emerald-950/60 dark:text-emerald-300",
-    dot: "bg-emerald-500 dark:bg-emerald-400"
-  },
-  connecting: {
-    label: "Menyambung...",
-    badge: "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/60 dark:text-amber-300",
-    dot: "bg-amber-500 motion-safe:animate-pulse dark:bg-amber-400"
-  },
-  offline: {
-    label: "Luar Talian",
-    badge: "border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-300",
-    dot: "bg-rose-500 dark:bg-rose-400"
-  },
-  disconnected: {
-    label: "Mod Standard",
-    badge: "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    dot: "bg-slate-400 dark:bg-slate-500"
-  },
-  error: {
-    label: "Mod Standard",
-    badge: "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    dot: "bg-slate-400 dark:bg-slate-500"
-  },
-  idle: {
-    label: "Sedia",
-    badge: "border-slate-200 bg-slate-100 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
-    dot: "bg-slate-400 dark:bg-slate-500"
-  }
-});
+
 
 function readInitialDarkMode() {
   if (typeof document === "undefined") {
@@ -177,6 +142,7 @@ async function fetchDashboardStatsFromSupabase(namaSekolah) {
 
 function AppContent() {
   const toast = useToast();
+  const workspaceHeadingId = useId();
 
   const [isDark, setIsDark] = useState(readInitialDarkMode);
   const [realtimeStatus, setRealtimeStatus] = useState("idle");
@@ -618,98 +584,22 @@ function AppContent() {
     schoolManagerRef.current?.openSchoolUsersTransfer(targetSchool);
   }
 
-  const realtimeMeta = REALTIME_STATUS_CONFIG[realtimeStatus] || REALTIME_STATUS_CONFIG.idle;
   const bannerMeta = globalBanner ? BANNER_STYLES[globalBanner.type] || BANNER_STYLES.info : null;
   const BannerIcon = bannerMeta?.Icon || Info;
 
   return (
     <div className="flex min-h-dvh flex-col bg-slate-50 text-slate-900 transition-colors duration-150 dark:bg-slate-950 dark:text-slate-100">
-      <header className="border-b border-slate-200/80 bg-white transition-colors duration-150 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex w-full max-w-5xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <img
-              src="assets/icomelaka.png"
-              alt="Logo Rasmi Portal Melaka dot My"
-              width="48"
-              height="48"
-              className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"
-            />
-            <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                Negeri Melaka
-              </p>
-              <h1 className="mt-0.5 break-words text-lg font-bold text-slate-900 dark:text-slate-100 sm:text-xl">
-                Portal Semakan &amp; Pengesahan Emel @melaka.my
-              </h1>
-            </div>
-          </div>
+      <PortalHeader
+        realtimeStatus={realtimeStatus}
+        isDark={isDark}
+        onToggleTheme={handleToggleTheme}
+        adminUser={adminUser}
+        isLoggingOut={isLoggingOut}
+        onOpenLogin={() => setLoginModalOpen(true)}
+        onLogout={handleAdminLogout}
+      />
 
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              role="status"
-              aria-live="polite"
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors duration-150 ${realtimeMeta.badge}`}
-            >
-              <span
-                aria-hidden="true"
-                className={`h-2 w-2 shrink-0 rounded-full ${realtimeMeta.dot}`}
-              />
-              <span>{realtimeMeta.label}</span>
-            </span>
-
-            <button
-              type="button"
-              onClick={handleToggleTheme}
-              aria-label={isDark ? "Tukar ke mod cerah" : "Tukar ke mod gelap"}
-              aria-pressed={isDark}
-              title={isDark ? "Mod Cerah" : "Mod Gelap"}
-              className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-            >
-              {isDark ? (
-                <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
-              ) : (
-                <Moon className="h-4 w-4 text-slate-600" aria-hidden="true" />
-              )}
-            </button>
-
-            {!adminUser ? (
-              <button
-                type="button"
-                onClick={() => setLoginModalOpen(true)}
-                className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                <LogIn className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                <span>Log Masuk Admin</span>
-              </button>
-            ) : (
-              <div className="flex flex-wrap items-center gap-2 rounded-xl border border-blue-200 bg-blue-50/75 px-3 py-1 dark:border-blue-800/80 dark:bg-blue-950/50">
-                <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-semibold text-blue-800 dark:text-blue-200">
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-blue-600 dark:text-blue-400" aria-hidden="true" />
-                  <span>Admin:</span>
-                  <span className="max-w-[150px] truncate font-mono text-blue-950 dark:text-blue-100 sm:max-w-[220px]">
-                    {adminUser.email || "auth.users"}
-                  </span>
-                </span>
-                <button
-                  type="button"
-                  disabled={isLoggingOut}
-                  onClick={handleAdminLogout}
-                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-lg border border-blue-300 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 transition-colors duration-150 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-blue-700 dark:bg-slate-900 dark:text-blue-200 dark:hover:bg-blue-900/60"
-                >
-                  {isLoggingOut ? (
-                    <Loader2 className="h-3.5 w-3.5 motion-safe:animate-spin" aria-hidden="true" />
-                  ) : (
-                    <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>Log Keluar</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
-
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-6 px-4 py-6 sm:px-6 sm:py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-6 pt-6 pr-[max(1rem,env(safe-area-inset-right))] pb-8 pl-[max(1rem,env(safe-area-inset-left))] sm:space-y-8 sm:pt-8 sm:pr-[max(1.5rem,env(safe-area-inset-right))] sm:pb-10 sm:pl-[max(1.5rem,env(safe-area-inset-left))]">
         {globalBanner && globalBanner.message && bannerMeta && (
           <div
             role={globalBanner.type === "error" ? "alert" : "status"}
@@ -722,53 +612,84 @@ function AppContent() {
               type="button"
               onClick={() => setGlobalBanner(null)}
               aria-label="Tutup mesej"
-              className="-my-2 -mr-2 flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg transition-colors duration-150 hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:hover:bg-white/10"
+              className="-my-2 -mr-2 flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-xl transition-colors duration-150 hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] dark:hover:bg-white/10 dark:focus-visible:ring-sky-400"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
         )}
 
-        <StatsSection
-          schools={schools}
-          selectedSchool={selectedSchool}
-          onSelectSchool={handleSelectSchool}
-          stats={stats}
-          isLoading={isLoadingStats}
-          isRefreshing={isRefreshingStats}
-          onRefresh={handleRefreshStats}
-          isAdmin={Boolean(adminUser)}
-          onOpenDrilldown={handleOpenDrilldown}
-        />
-
-        <SearchSection
-          refreshSignal={searchRefreshSignal}
-          onStatsChanged={handleStatsChanged}
-          onSearchResults={handleSearchResults}
-        />
-
-        <HelpdeskSection />
-
-        {adminUser && (
-          <div className="space-y-6">
-            <CsvUploadPanel
-              isAdmin={Boolean(adminUser)}
-              onDataUpdated={handleAdminDataUpdated}
-            />
-
-            <SchoolManagerPanel
-              ref={schoolManagerRef}
-              isAdmin={Boolean(adminUser)}
-              refreshSignal={schoolManagerRefreshSignal}
-              onSchoolsUpdated={handleSchoolsUpdated}
-              onAdminInvalidated={handleAdminInvalidated}
-            />
-
-            <MigrationPanel
-              isAdmin={Boolean(adminUser)}
-              onDataUpdated={handleAdminDataUpdated}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 lg:items-start">
+          <div className="min-w-0 lg:col-span-7">
+            <SearchSection
+              refreshSignal={searchRefreshSignal}
+              onStatsChanged={handleStatsChanged}
+              onSearchResults={handleSearchResults}
             />
           </div>
+
+          <aside
+            aria-label="Ringkasan status dan saluran bantuan"
+            className="min-w-0 space-y-6 lg:col-span-5"
+          >
+            <StatsSection
+              schools={schools}
+              selectedSchool={selectedSchool}
+              onSelectSchool={handleSelectSchool}
+              stats={stats}
+              isLoading={isLoadingStats}
+              isRefreshing={isRefreshingStats}
+              onRefresh={handleRefreshStats}
+              isAdmin={Boolean(adminUser)}
+              onOpenDrilldown={handleOpenDrilldown}
+            />
+
+            <HelpdeskSection />
+          </aside>
+        </div>
+
+        {adminUser && (
+          <section
+            aria-labelledby={workspaceHeadingId}
+            className="space-y-6 border-t border-slate-200/80 pt-8 dark:border-slate-800"
+          >
+            <div className="flex flex-wrap items-end justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-sky-700 dark:text-sky-400">
+                  Ruang Kerja Pentadbir
+                </p>
+                <h2
+                  id={workspaceHeadingId}
+                  className="mt-0.5 text-lg font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-xl"
+                >
+                  Utiliti Pengurusan Data &amp; Sekolah
+                </h2>
+              </div>
+              <span className="inline-flex shrink-0 items-center rounded-full border border-sky-200/80 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-400">
+                Super Admin Sahaja
+              </span>
+            </div>
+
+            <div className="space-y-6">
+              <CsvUploadPanel
+                isAdmin={Boolean(adminUser)}
+                onDataUpdated={handleAdminDataUpdated}
+              />
+
+              <SchoolManagerPanel
+                ref={schoolManagerRef}
+                isAdmin={Boolean(adminUser)}
+                refreshSignal={schoolManagerRefreshSignal}
+                onSchoolsUpdated={handleSchoolsUpdated}
+                onAdminInvalidated={handleAdminInvalidated}
+              />
+
+              <MigrationPanel
+                isAdmin={Boolean(adminUser)}
+                onDataUpdated={handleAdminDataUpdated}
+              />
+            </div>
+          </section>
         )}
       </main>
 
@@ -790,32 +711,7 @@ function AppContent() {
         onAdminInvalidated={handleAdminInvalidated}
       />
 
-      <footer className="border-t border-slate-200/80 bg-white transition-colors duration-150 dark:border-slate-800 dark:bg-slate-900">
-        <div className="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 py-4 text-center text-xs text-slate-500 dark:text-slate-400 sm:px-6 sm:text-left">
-          <div className="flex flex-col items-center justify-between gap-2 sm:flex-row">
-            <p>Portal Rasmi Semakan &amp; Pengesahan Status Emel @melaka.my (mdm.tech4ag.my)</p>
-            <p>Portal ini tidak pernah meminta kata laluan emel pengguna &bull; Carian dilindungi privasi</p>
-          </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-slate-100 pt-2.5 text-slate-600 dark:border-slate-800 dark:text-slate-300 sm:justify-start">
-            <span className="font-semibold text-slate-700 dark:text-slate-200">Helpdesk:</span>
-            {HELPDESK_CHANNELS.map((channel, index) => (
-              <Fragment key={channel.id}>
-                {index > 0 && <span aria-hidden="true">&bull;</span>}
-                <a
-                  href={channel.href}
-                  className={`font-mono font-semibold hover:underline ${
-                    channel.kind === "email"
-                      ? "text-blue-700 dark:text-blue-400"
-                      : "tabular-nums text-slate-800 hover:text-blue-700 dark:text-slate-200 dark:hover:text-blue-400"
-                  }`}
-                >
-                  {channel.value}
-                </a>
-              </Fragment>
-            ))}
-          </div>
-        </div>
-      </footer>
+      <PortalFooter />
     </div>
   );
 }

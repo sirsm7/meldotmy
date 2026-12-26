@@ -18,6 +18,8 @@ import {
   maskNoKp,
   normalizeSchoolName
 } from "../lib/formatters";
+import { EmptyState } from "./EmptyState";
+import { SkeletonTableRows } from "./Skeleton";
 
 function applyUppercaseWithCursor(event, onValue) {
   const el = event.target;
@@ -45,7 +47,7 @@ function RoleBadge({ jenisId }) {
       className={`mt-0.5 inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-semibold ${
         isGuru
           ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
-          : "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+          : "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-400"
       }`}
     >
       {roleVal}
@@ -95,14 +97,19 @@ function TargetSchoolValidationHint({
         <p className="break-words font-semibold">
           Sekolah &ldquo;{normTarget}&rdquo; belum wujud dalam senarai rasmi pangkalan data.
         </p>
-        <label htmlFor={checkboxId} className="flex cursor-pointer items-start gap-2.5">
+        <label
+          htmlFor={checkboxId}
+          className={`flex min-h-[44px] items-start gap-2.5 py-1 ${
+            disabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+          }`}
+        >
           <input
             id={checkboxId}
             type="checkbox"
             checked={Boolean(allowCreateNew)}
             disabled={disabled}
             onChange={(event) => onAllowCreateNewChange?.(Boolean(event.target.checked))}
-            className="mt-0.5 h-4 w-4 shrink-0 rounded border-amber-400 accent-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
+            className="mt-0.5 h-5 w-5 shrink-0 rounded border-amber-400 accent-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 disabled:cursor-not-allowed disabled:opacity-60 dark:accent-sky-400 dark:focus-visible:ring-sky-400"
           />
           <span className="leading-snug">
             Saya sahkan nama sekolah baharu ini tepat dan benarkan pendaftaran sekolah baharu ke dalam senarai rasmi.
@@ -375,7 +382,7 @@ export function SchoolUserTransferTab({
         ))}
       </datalist>
 
-      <div className="space-y-3 rounded-xl border border-slate-200/90 bg-slate-50/75 p-4 dark:border-slate-700/80 dark:bg-slate-800/50">
+      <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/75 p-4 dark:border-slate-700/80 dark:bg-slate-800/50">
         <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
           Cari pemilik ID emel individu menggunakan username, alamat emel @melaka.my, No. Kad Pengenalan (12 digit), atau nama penuh untuk membetulkan penetapan sekolah bagi pengguna tersebut sahaja.
         </p>
@@ -400,7 +407,7 @@ export function SchoolUserTransferTab({
               value={userSearchQuery}
               onChange={(event) => onUserSearchQueryChange?.(event.target.value)}
               placeholder="Cari username, emel @melaka.my, No. KP atau nama penuh..."
-              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pr-3.5 pl-10 text-base text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 sm:text-sm"
+              className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pr-3.5 pl-10 text-base text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/25 sm:text-sm"
             />
           </div>
 
@@ -408,7 +415,7 @@ export function SchoolUserTransferTab({
             <button
               type="submit"
               disabled={isSearchingUser || isSubmitting}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-sky-700 px-5 py-2 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-1 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-sky-400 dark:text-slate-950 dark:hover:bg-sky-300 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-900"
             >
               {isSearchingUser ? (
                 <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -423,7 +430,7 @@ export function SchoolUserTransferTab({
                 type="button"
                 disabled={isSearchingUser || isSubmitting}
                 onClick={() => onResetUserSearch?.()}
-                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
               >
                 <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Set Semula</span>
@@ -434,7 +441,7 @@ export function SchoolUserTransferTab({
       </div>
 
       {userSearchResults.length > 0 && (
-        <div className="custom-scrollbar overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-700/80">
+        <div className="custom-scrollbar overflow-x-auto rounded-xl border border-slate-200/80 dark:border-slate-700/80">
           <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-700/80 sm:text-sm">
             <thead className="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
               <tr>
@@ -468,7 +475,7 @@ export function SchoolUserTransferTab({
                     key={rec?.id ?? `search-user-${index}`}
                     className={
                       isSelected
-                        ? "bg-blue-50/70 transition-colors duration-150 dark:bg-blue-950/35"
+                        ? "bg-sky-50/70 transition-colors duration-150 dark:bg-sky-950/35"
                         : "transition-colors duration-150 hover:bg-slate-50/90 dark:hover:bg-slate-800/45"
                     }
                   >
@@ -484,7 +491,7 @@ export function SchoolUserTransferTab({
                     <td className="whitespace-nowrap px-3 py-2.5 font-mono text-slate-700 tabular-nums dark:text-slate-300">
                       {maskNoKp(rec?.no_kp)}
                     </td>
-                    <td className="break-all px-3 py-2.5 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
+                    <td className="break-all px-3 py-2.5 font-mono text-xs font-semibold text-sky-700 dark:text-sky-400">
                       {buildFullEmail(rec) || "-"}
                     </td>
                     <td className="px-3 py-2.5 text-xs font-medium text-slate-800 dark:text-slate-200">
@@ -495,10 +502,10 @@ export function SchoolUserTransferTab({
                         type="button"
                         disabled={isSubmitting}
                         onClick={() => onSelectUser?.(rec)}
-                        className={`inline-flex min-h-[40px] items-center justify-center gap-1 rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
+                        className={`inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:focus-visible:ring-sky-400 ${
                           isSelected
-                            ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900"
-                            : "border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                            ? "bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-950"
+                            : "border border-sky-200 bg-sky-50 text-sky-700 hover:bg-sky-100 dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-400 dark:hover:bg-sky-900/60"
                         }`}
                       >
                         {isSelected && <Check className="h-3.5 w-3.5" aria-hidden="true" />}
@@ -514,13 +521,13 @@ export function SchoolUserTransferTab({
       )}
 
       {selectedUserRecord && (
-        <div className="space-y-4 rounded-xl border border-blue-200/90 bg-white p-4 shadow-xs motion-safe:animate-fade-in dark:border-blue-800/70 dark:bg-slate-900">
-          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+        <div className="space-y-4 rounded-xl border border-sky-200/80 bg-white p-4 shadow-xs motion-safe:animate-fade-in dark:border-sky-800/70 dark:bg-slate-900">
+          <div className="flex flex-wrap items-start justify-between gap-2 border-b border-slate-200/80 pb-3 dark:border-slate-800">
             <div className="min-w-0 space-y-1">
-              <h3 className="break-words text-xs font-bold text-slate-900 dark:text-slate-100 sm:text-sm">
+              <h3 className="break-words text-xs font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-sm">
                 Kemaskini Sekolah Pemilik ID: {selectedUserRecord.nama_penuh || "-"}
               </h3>
-              <p className="break-all font-mono text-xs text-blue-700 tabular-nums dark:text-blue-400">
+              <p className="break-all font-mono text-xs text-sky-700 tabular-nums dark:text-sky-400">
                 {buildFullEmail(selectedUserRecord) || "-"} | No. KP: {maskNoKp(selectedUserRecord.no_kp)} | Kategori: {String(selectedUserRecord.jenis_id || "-").toUpperCase()}
               </p>
             </div>
@@ -529,7 +536,7 @@ export function SchoolUserTransferTab({
             </span>
           </div>
 
-          <div className="rounded-lg border border-slate-200/90 bg-slate-50/85 px-3.5 py-2.5 text-xs dark:border-slate-700/80 dark:bg-slate-800/60">
+          <div className="rounded-lg border border-slate-200/80 bg-slate-50/85 px-3.5 py-2.5 text-xs dark:border-slate-700/80 dark:bg-slate-800/60">
             <span className="font-semibold text-slate-600 dark:text-slate-300">
               Sekolah Semasa Direkodkan:{" "}
             </span>
@@ -559,7 +566,7 @@ export function SchoolUserTransferTab({
                     onUserTargetSchoolChange?.(userDelimaSchoolNorm);
                     onAllowCreateNewSchoolChange?.(false);
                   }}
-                  className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border border-teal-300 bg-white px-3 py-1.5 text-xs font-semibold text-teal-800 transition-colors duration-150 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-700 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-900/60"
+                  className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 transition-colors duration-150 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-700 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-900/60"
                 >
                   <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Guna Sekolah DELIMa</span>
@@ -584,7 +591,7 @@ export function SchoolUserTransferTab({
                 value={userTargetSchool}
                 onChange={handleUserTargetChange}
                 placeholder="Taip atau pilih nama sekolah baharu daripada senarai..."
-                className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base font-medium text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 sm:text-sm"
+                className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base font-medium text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/25 sm:text-sm"
               />
 
               {userTargetSchool && (
@@ -595,7 +602,7 @@ export function SchoolUserTransferTab({
                     onUserTargetSchoolChange?.("");
                     onAllowCreateNewSchoolChange?.(false);
                   }}
-                  className="min-h-[44px] shrink-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  className="min-h-[44px] shrink-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
                 >
                   Kosongkan
                 </button>
@@ -619,7 +626,7 @@ export function SchoolUserTransferTab({
               type="button"
               disabled={!canSubmitUserUpdate}
               onClick={() => onSubmitUserSchoolUpdate?.()}
-              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-1 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-1 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:focus-visible:ring-offset-slate-900"
             >
               {isSubmitting ? (
                 <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -667,14 +674,14 @@ export function SchoolUserTransferTab({
             value={pickerSchool}
             onChange={(event) => applyUppercaseWithCursor(event, setPickerSchool)}
             placeholder="Pilih atau taip nama sekolah untuk memaparkan pemilik ID..."
-            className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 sm:text-sm"
+            className="min-h-[44px] w-full flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/25 sm:text-sm"
           />
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="submit"
               disabled={isLoadingSchoolUsers || isSubmitting}
-              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-100 dark:text-slate-900 dark:hover:bg-white"
+              className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white transition-colors duration-150 hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-slate-100 dark:text-slate-950 dark:hover:bg-white dark:focus-visible:ring-sky-400"
             >
               {isLoadingSchoolUsers && (
                 <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
@@ -687,7 +694,7 @@ export function SchoolUserTransferTab({
                 type="button"
                 disabled={isLoadingSchoolUsers || isSubmitting}
                 onClick={() => onCloseBulkSchoolView?.()}
-                className="min-h-[44px] shrink-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="min-h-[44px] shrink-0 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
               >
                 Tutup Senarai
               </button>
@@ -696,24 +703,19 @@ export function SchoolUserTransferTab({
         </form>
 
         {isLoadingSchoolUsers ? (
-          <div
-            role="status"
-            aria-live="polite"
-            className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/75 px-4 py-6 dark:border-slate-700/80 dark:bg-slate-800/45"
-          >
-            <div className="flex items-center justify-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-              <Loader2 className="h-4 w-4 text-blue-600 motion-safe:animate-spin dark:text-blue-400" aria-hidden="true" />
-              <span>Memuatkan senarai pemilik ID bagi {bulkUserSchoolName}...</span>
-            </div>
-            <div aria-hidden="true" className="space-y-2">
-              <div className="h-9 w-full rounded-lg bg-slate-200/75 motion-safe:skeleton-shimmer dark:bg-slate-700/60" />
-              <div className="h-9 w-full rounded-lg bg-slate-200/60 motion-safe:skeleton-shimmer dark:bg-slate-700/45" />
-            </div>
-          </div>
+          <SkeletonTableRows
+            rows={4}
+            label={`Memuatkan senarai pemilik ID bagi ${bulkUserSchoolName}...`}
+            compact
+          />
         ) : bulkUserSchoolName && bulkSchoolUsers.length === 0 ? (
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50/75 px-4 py-6 text-center text-xs font-medium text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/45 dark:text-slate-300">
-            Tiada rekod pemilik ID emel berdaftar di bawah {bulkUserSchoolName}.
-          </div>
+          <EmptyState
+            icon={Users}
+            title="Tiada rekod pemilik ID ditemui"
+            description={`Tiada rekod pemilik ID emel berdaftar di bawah ${bulkUserSchoolName}.`}
+            tone="neutral"
+            compact
+          />
         ) : bulkUserSchoolName && bulkSchoolUsers.length > 0 ? (
           <div className="space-y-3">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -733,7 +735,7 @@ export function SchoolUserTransferTab({
                   value={bulkUserFilterQuery}
                   onChange={(event) => onBulkUserFilterQueryChange?.(event.target.value)}
                   placeholder="Tapis ID, nama penuh, No. KP, username atau DELIMa..."
-                  className={`min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 text-base text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 sm:text-sm ${
+                  className={`min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 text-base text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/25 sm:text-sm ${
                     bulkUserFilterQuery ? "pr-11" : "pr-3.5"
                   }`}
                 />
@@ -746,7 +748,7 @@ export function SchoolUserTransferTab({
                       filterInputRef.current?.focus();
                     }}
                     aria-label="Kosongkan tapisan pemilik ID"
-                    className="absolute top-1/2 right-0 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-r-xl text-slate-400 transition-colors duration-150 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-400 dark:hover:text-slate-100"
+                    className="absolute top-1/2 right-0 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-r-xl text-slate-400 transition-colors duration-150 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 dark:text-slate-400 dark:hover:text-slate-100 dark:focus-visible:ring-sky-400"
                   >
                     <X className="h-4 w-4" aria-hidden="true" />
                   </button>
@@ -762,7 +764,7 @@ export function SchoolUserTransferTab({
                   disabled={isSubmitting}
                   value={bulkUserRoleFilter}
                   onChange={(event) => onBulkUserRoleFilterChange?.(event.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-semibold text-slate-700 transition-colors duration-150 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-blue-400 sm:w-auto sm:text-sm"
+                  className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base font-semibold text-slate-700 transition-colors duration-150 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:border-sky-400 dark:focus:ring-sky-400/25 sm:w-auto sm:text-sm"
                 >
                   <option value="all">
                     Semua ID ({formatNumber(bulkSchoolUsers.length)})
@@ -781,12 +783,12 @@ export function SchoolUserTransferTab({
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/90 bg-slate-50/85 px-3 py-2 text-xs dark:border-slate-700/80 dark:bg-slate-800/55">
-              <span className="font-semibold text-slate-700 tabular-nums dark:text-slate-200">
+            <div className="flex flex-col gap-2 rounded-lg border border-slate-200/80 bg-slate-50/85 px-3 py-2.5 text-xs dark:border-slate-700/80 dark:bg-slate-800/55 sm:flex-row sm:items-center sm:justify-between">
+              <span className="shrink-0 font-semibold text-slate-700 tabular-nums dark:text-slate-200">
                 Paparan: {formatNumber(filteredBulkUsers.length)} / {formatNumber(bulkSchoolUsers.length)} ID | Ditanda: {formatNumber(selectedCount)}
               </span>
 
-              <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex w-full min-w-0 items-center gap-2 overflow-x-auto pb-0.5 snap-x snap-mandatory no-scrollbar sm:w-auto sm:flex-wrap sm:pb-0">
                 <button
                   type="button"
                   disabled={isSubmitting || filteredBulkUsers.length === 0}
@@ -796,7 +798,7 @@ export function SchoolUserTransferTab({
                       true
                     )
                   }
-                  className="min-h-[36px] rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-700 transition-colors duration-150 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                  className="inline-flex min-h-[44px] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-700 transition-colors duration-150 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-400 dark:hover:bg-sky-900/60 dark:focus-visible:ring-sky-400"
                 >
                   Tanda Semua Ditapis
                 </button>
@@ -806,7 +808,7 @@ export function SchoolUserTransferTab({
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => onSetBulkSelectionForIds?.(pindahDelimaIds, true)}
-                    className="min-h-[36px] rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-900 tabular-nums transition-colors duration-150 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-700/80 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900/60"
+                    className="inline-flex min-h-[44px] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-900 tabular-nums transition-colors duration-150 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-700/80 dark:bg-amber-950/60 dark:text-amber-300 dark:hover:bg-amber-900/60"
                   >
                     Tanda Pindah DELIMa ({formatNumber(pindahDelimaIds.length)})
                   </button>
@@ -817,7 +819,7 @@ export function SchoolUserTransferTab({
                     type="button"
                     disabled={isSubmitting}
                     onClick={() => onClearBulkSelection?.()}
-                    className="min-h-[36px] rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="inline-flex min-h-[44px] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
                   >
                     Nyahpilih Semua
                   </button>
@@ -826,29 +828,48 @@ export function SchoolUserTransferTab({
             </div>
 
             {filteredBulkUsers.length === 0 ? (
-              <div className="rounded-xl border border-slate-200/80 bg-slate-50/75 px-4 py-6 text-center text-xs font-medium text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/45 dark:text-slate-300">
-                Tiada pemilik ID sepadan dengan tapisan semasa.
-              </div>
+              <EmptyState
+                icon={Search}
+                title="Tiada pemilik ID sepadan"
+                description="Tiada pemilik ID sepadan dengan tapisan atau kata kunci carian semasa."
+                actionLabel="Set Semula Tapisan"
+                actionIcon={RotateCcw}
+                onAction={() => {
+                  onBulkUserFilterQueryChange?.("");
+                  onBulkUserRoleFilterChange?.("all");
+                  filterInputRef.current?.focus();
+                }}
+                tone="accent"
+                compact
+              />
             ) : (
-              <div className="custom-scrollbar max-h-[400px] overflow-auto rounded-xl border border-slate-200/90 dark:border-slate-700/80">
+              <div className="custom-scrollbar max-h-[400px] overflow-auto rounded-xl border border-slate-200/80 dark:border-slate-700/80">
                 <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-700/80">
                   <thead className="sticky top-0 z-10 bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                     <tr>
-                      <th scope="col" className="w-11 px-3 py-2.5">
-                        <input
-                          ref={masterCheckboxRef}
-                          type="checkbox"
-                          checked={isAllVisibleChecked}
-                          disabled={isSubmitting}
-                          aria-label="Tanda atau nyahpilih semua pemilik ID yang dipaparkan"
-                          onChange={(event) =>
-                            onSetBulkSelectionForIds?.(
-                              filteredBulkUsers.map((u) => u.id),
-                              Boolean(event.target.checked)
-                            )
-                          }
-                          className="h-4 w-4 rounded border-slate-300 accent-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600"
-                        />
+                      <th scope="col" className="w-12 p-1 align-middle">
+                        <label
+                          className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg transition-colors duration-150 ${
+                            isSubmitting
+                              ? "cursor-wait opacity-70"
+                              : "cursor-pointer hover:bg-slate-200/60 dark:hover:bg-slate-700/60"
+                          }`}
+                        >
+                          <input
+                            ref={masterCheckboxRef}
+                            type="checkbox"
+                            checked={isAllVisibleChecked}
+                            disabled={isSubmitting}
+                            aria-label="Tanda atau nyahpilih semua pemilik ID yang dipaparkan"
+                            onChange={(event) =>
+                              onSetBulkSelectionForIds?.(
+                                filteredBulkUsers.map((u) => u.id),
+                                Boolean(event.target.checked)
+                              )
+                            }
+                            className="h-4 w-4 rounded border-slate-300 accent-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:accent-sky-400 dark:focus-visible:ring-sky-400"
+                          />
+                        </label>
                       </th>
                       <th scope="col" className="w-16 px-3 py-2.5 font-semibold">
                         ID
@@ -886,22 +907,30 @@ export function SchoolUserTransferTab({
                           }}
                           className={
                             isChecked
-                              ? "cursor-pointer bg-blue-50/70 transition-colors duration-150 dark:bg-blue-950/35"
+                              ? "cursor-pointer bg-sky-50/70 transition-colors duration-150 dark:bg-sky-950/35"
                               : "cursor-pointer transition-colors duration-150 hover:bg-slate-50/90 dark:hover:bg-slate-800/45"
                           }
                         >
-                          <td className="px-3 py-2.5">
-                            <input
-                              type="checkbox"
-                              checked={isChecked}
-                              disabled={isSubmitting}
-                              aria-label={`Pilih ${u?.nama_penuh || u?.username || String(u?.id ?? "")}`}
+                          <td className="p-1 align-middle">
+                            <label
                               onClick={(event) => event.stopPropagation()}
-                              onChange={(event) =>
-                                onToggleBulkUser?.(u.id, Boolean(event.target.checked))
-                              }
-                              className="h-4 w-4 rounded border-slate-300 accent-blue-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600"
-                            />
+                              className={`flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg transition-colors duration-150 ${
+                                isSubmitting
+                                  ? "cursor-wait opacity-70"
+                                  : "cursor-pointer hover:bg-slate-200/50 dark:hover:bg-slate-700/40"
+                              }`}
+                            >
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                disabled={isSubmitting}
+                                aria-label={`Pilih ${u?.nama_penuh || u?.username || String(u?.id ?? "")}`}
+                                onChange={(event) =>
+                                  onToggleBulkUser?.(u.id, Boolean(event.target.checked))
+                                }
+                                className="h-4 w-4 rounded border-slate-300 accent-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:accent-sky-400 dark:focus-visible:ring-sky-400"
+                              />
+                            </label>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2.5 font-mono font-bold text-slate-700 tabular-nums dark:text-slate-200">
                             #{String(u?.id ?? "-")}
@@ -915,7 +944,7 @@ export function SchoolUserTransferTab({
                           <td className="whitespace-nowrap px-3 py-2.5 font-mono text-slate-700 tabular-nums dark:text-slate-300">
                             {maskNoKp(u?.no_kp)}
                           </td>
-                          <td className="break-all px-3 py-2.5 font-mono font-semibold text-blue-700 dark:text-blue-400">
+                          <td className="break-all px-3 py-2.5 font-mono font-semibold text-sky-700 dark:text-sky-400">
                             {buildFullEmail(u) || "-"}
                           </td>
                           <td className="px-3 py-2.5">
@@ -958,8 +987,8 @@ export function SchoolUserTransferTab({
             )}
 
             {selectedCount > 0 && (
-              <div className="space-y-3 rounded-xl border border-blue-300 bg-blue-50/65 p-4 motion-safe:animate-fade-in dark:border-blue-700/80 dark:bg-blue-950/35">
-                <h4 className="text-xs font-bold text-blue-950 tabular-nums dark:text-blue-100 sm:text-sm">
+              <div className="space-y-3 rounded-xl border border-sky-300/80 bg-sky-50/55 p-4 motion-safe:animate-fade-in dark:border-sky-800/80 dark:bg-sky-950/35">
+                <h4 className="text-xs font-bold tracking-tight text-sky-950 tabular-nums dark:text-sky-100 sm:text-sm">
                   Pindahkan {formatNumber(selectedCount)} Pemilik ID Terpilih ke Sekolah Baharu
                 </h4>
 
@@ -975,7 +1004,7 @@ export function SchoolUserTransferTab({
                         onBulkUserTargetSchoolChange?.(singleDelimaSuggestion);
                         onBulkUserAllowCreateNewSchoolChange?.(false);
                       }}
-                      className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-xs font-semibold text-teal-800 transition-colors duration-150 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-700 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-900/60"
+                      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-teal-300 bg-white px-3.5 py-2 text-xs font-semibold text-teal-800 transition-colors duration-150 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-700 dark:bg-slate-900 dark:text-teal-300 dark:hover:bg-teal-900/60"
                     >
                       <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Guna Sekolah DELIMa</span>
@@ -998,7 +1027,7 @@ export function SchoolUserTransferTab({
                     value={bulkUserTargetSchool}
                     onChange={handleBulkTargetChange}
                     placeholder="Pilih daripada senarai rasmi atau taip nama sekolah baharu..."
-                    className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base font-medium text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 sm:text-sm"
+                    className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-base font-medium text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/25 sm:text-sm"
                   />
 
                   <TargetSchoolValidationHint
@@ -1018,7 +1047,7 @@ export function SchoolUserTransferTab({
                     type="button"
                     disabled={!canSubmitBulkTransfer}
                     onClick={() => onSubmitBulkTransfer?.()}
-                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-1 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-600 dark:hover:bg-emerald-500"
+                    className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-1 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:focus-visible:ring-offset-slate-900"
                   >
                     {isSubmitting ? (
                       <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />

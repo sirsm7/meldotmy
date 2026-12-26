@@ -9,12 +9,10 @@ import {
   Download,
   Eye,
   Info,
-  Loader2,
   RefreshCw,
   RotateCcw,
   Sparkles,
-  Trash2,
-  X
+  Trash2
 } from "lucide-react";
 import { envReady, getSupabase, verifySuperAdminServer } from "../lib/config";
 import {
@@ -25,12 +23,23 @@ import {
   writeTextToClipboard
 } from "../lib/formatters";
 import { invalidateStore } from "../lib/idb-cache";
+import {
+  MAX_BULK_MAPPING_FILE_BYTES,
+  buildSchoolsMap,
+  computePendingMappings,
+  getDelimaSuggestions,
+  getEmailDisplay,
+  parseBulkMappingsText,
+  validateBulkMappingFile
+} from "../lib/school-helpers";
+import { SchoolPreviewPanel } from "./SchoolPreviewPanel";
 import { SchoolTableTab } from "./SchoolTableTab";
 import { SchoolUserTransferTab } from "./SchoolUserTransferTab";
+import { SkeletonTableRows } from "./Skeleton";
 
 const STATUS_STYLES = Object.freeze({
   info: {
-    box: "border-blue-200/90 bg-blue-50/90 text-blue-900 dark:border-blue-800/80 dark:bg-blue-950/50 dark:text-blue-200",
+    box: "border-sky-200/90 bg-sky-50/90 text-sky-900 dark:border-sky-800/80 dark:bg-sky-950/50 dark:text-sky-200",
     Icon: Info
   },
   success: {
@@ -42,200 +51,12 @@ const STATUS_STYLES = Object.freeze({
     Icon: AlertTriangle
   },
   error: {
-    box: "border-red-200/90 bg-red-50/90 text-red-900 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-200",
+    box: "border-rose-200/90 bg-rose-50/90 text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/50 dark:text-rose-200",
     Icon: AlertCircle
   }
 });
 
-function buildSchoolsMap(rows) {
-  const map = new Map();
-  for (let i = 0; i < rows.length; i += 1) {
-    const row = rows[i];
-    if (row && row.nama_sekolah) {
-      map.set(String(row.nama_sekolah), row);
-    }
-  }
-  return map;
-}
 
-function computePendingMappings(draftEditsMap, schoolsMap) {
-  const items = [];
-  draftEditsMap.forEach((rawTarget, oldName) => {
-    const normalizedNew = normalizeSchoolName(rawTarget);
-    if (normalizedNew && normalizedNew !== oldName && schoolsMap.has(oldName)) {
-      const sourceObj = schoolsMap.get(oldName);
-      const targetExists = schoolsMap.has(normalizedNew);
-      items.push({
-        nama_lama: oldName,
-        nama_baharu: normalizedNew,
-        action_type: targetExists ? "GABUNG" : "TUKAR_NAMA",
-        affected_users: Number(sourceObj ? sourceObj.jumlah_pengguna : 0)
-      });
-    }
-  });
-  items.sort((a, b) => a.nama_lama.localeCompare(b.nama_lama, "ms"));
-  return items;
-}
-
-function getDelimaSuggestions(rows) {
-  const list = [];
-  for (let i = 0; i < rows.length; i += 1) {
-    const s = rows[i];
-    const origName = String(s?.nama_sekolah || "");
-    const status = String(s?.status_padanan_delima || "").toUpperCase();
-    const candidate = normalizeSchoolName(s?.sekolah_delima_cadangan).toUpperCase();
-    if (status === "CADANGAN_DELIMA" && candidate && candidate !== origName) {
-      list.push(s);
-    }
-  }
-  return list;
-}
-
-function parseCsvLineCells(lineText) {
-  const cells = [];
-  let current = "";
-  let inQuotes = false;
-
-  for (let i = 0; i < lineText.length; i += 1) {
-    const ch = lineText[i];
-    if (inQuotes) {
-      if (ch === "\"") {
-        if (i + 1 < lineText.length && lineText[i + 1] === "\"") {
-          current += "\"";
-          i += 1;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        current += ch;
-      }
-    } else if (ch === "\"") {
-      inQuotes = true;
-    } else if (ch === ",") {
-      cells.push(current);
-      current = "";
-    } else {
-      current += ch;
-    }
-  }
-
-  if (inQuotes) {
-    throw new Error("Tanda petikan tidak ditutup pada baris pemetaan CSV.");
-  }
-
-  cells.push(current);
-  return cells;
-}
-
-function parseBulkMappingsText(rawText, schoolsMap) {
-  const text = String(rawText || "").replace(/^\uFEFF/, "");
-  const rawLines = text.split(/\r?\n/);
-  const errors = [];
-  const seenOld = new Set();
-  const parsedItems = [];
-
-  for (let i = 0; i < rawLines.length; i += 1) {
-    const lineNo = i + 1;
-    const trimmedLine = rawLines[i].trim();
-    if (!trimmedLine) {
-      continue;
-    }
-
-    let cells;
-    try {
-      cells = parseCsvLineCells(rawLines[i]);
-    } catch (err) {
-      errors.push(`Baris ${lineNo}: ${err.message}`);
-      continue;
-    }
-
-    if (cells.length < 2) {
-      errors.push(`Baris ${lineNo}: Mesti mengandungi 2 lajur dipisahkan koma (nama_lama,nama_baharu).`);
-      continue;
-    }
-
-    const oldName = normalizeSchoolName(cells[0]);
-    const newName = normalizeSchoolName(cells[1]);
-
-    if (
-      lineNo === 1 &&
-      oldName.toLowerCase() === "nama_lama" &&
-      newName.toLowerCase() === "nama_baharu"
-    ) {
-      continue;
-    }
-
-    if (!oldName || !newName) {
-      errors.push(`Baris ${lineNo}: nama_lama atau nama_baharu tidak boleh kosong.`);
-      continue;
-    }
-
-    if (oldName === newName) {
-      errors.push(`Baris ${lineNo}: nama_baharu sama dengan nama_lama (${oldName}).`);
-      continue;
-    }
-
-    if (seenOld.has(oldName)) {
-      errors.push(`Baris ${lineNo}: Pendua nama_lama dikesan (${oldName}).`);
-      continue;
-    }
-    seenOld.add(oldName);
-
-    if (!schoolsMap.has(oldName)) {
-      errors.push(`Baris ${lineNo}: Sekolah asal '${oldName}' tiada dalam pangkalan data.`);
-      continue;
-    }
-
-    const sourceObj = schoolsMap.get(oldName);
-    const targetExists = schoolsMap.has(newName);
-    parsedItems.push({
-      nama_lama: oldName,
-      nama_baharu: newName,
-      action_type: targetExists ? "GABUNG" : "TUKAR_NAMA",
-      affected_users: Number(sourceObj ? sourceObj.jumlah_pengguna : 0)
-    });
-  }
-
-  if (errors.length > 0) {
-    throw new Error(errors.slice(0, 8).join(" | "));
-  }
-
-  if (parsedItems.length === 0) {
-    throw new Error("Tiada pasangan pemetaan nama_lama,nama_baharu yang sah ditemui.");
-  }
-
-  return parsedItems;
-}
-
-function getEmailDisplay(record) {
-  if (record && typeof record.emel === "string" && record.emel.includes("@")) {
-    return record.emel.trim().toLowerCase();
-  }
-  const uname = record?.username ? String(record.username).trim().toLowerCase() : "";
-  return uname ? `${uname}@melaka.my` : "-";
-}
-
-function LoadingAuditBox() {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="flex flex-col items-center justify-center space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/75 px-4 py-10 text-center dark:border-slate-700/80 dark:bg-slate-800/45"
-    >
-      <Loader2
-        className="h-7 w-7 text-blue-600 motion-safe:animate-spin dark:text-blue-400"
-        aria-hidden="true"
-      />
-      <p className="text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
-        Memuatkan senarai lengkap sekolah dan statistik pengguna...
-      </p>
-      <div aria-hidden="true" className="w-full max-w-md space-y-2 pt-1">
-        <div className="h-3.5 w-full rounded bg-slate-200/75 motion-safe:skeleton-shimmer dark:bg-slate-700/60" />
-        <div className="mx-auto h-3.5 w-3/4 rounded bg-slate-200/60 motion-safe:skeleton-shimmer dark:bg-slate-700/45" />
-      </div>
-    </div>
-  );
-}
 
 export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
   {
@@ -1002,6 +823,24 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
       return;
     }
     try {
+      const validation = await validateBulkMappingFile(file);
+      if (validation === false) {
+        throw new Error("Fail pemetaan CSV tidak sah atau melebihi had saiz.");
+      }
+      if (typeof validation === "string" && validation.trim() !== "") {
+        throw new Error(validation);
+      }
+      if (
+        validation &&
+        typeof validation === "object" &&
+        (validation.ok === false || validation.valid === false)
+      ) {
+        throw new Error(
+          validation.error ||
+            validation.message ||
+            "Fail pemetaan CSV tidak sah atau melebihi had saiz."
+        );
+      }
       const text = await file.text();
       if (!mountedRef.current) {
         return;
@@ -1012,9 +851,13 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
         "Fail pemetaan CSV berjaya dimuatkan ke ruang suntingan. Klik 'Sahkan & Pratonton Pemetaan'.",
         []
       );
-    } catch {
+    } catch (err) {
       if (mountedRef.current) {
-        showFeedback("error", "Gagal membaca fail CSV pemetaan.", []);
+        showFeedback(
+          "error",
+          "Gagal memuatkan fail CSV pemetaan.",
+          err?.message ? [err.message] : []
+        );
       }
     } finally {
       if (event.target) {
@@ -1493,16 +1336,10 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
   const statusTone = feedback ? STATUS_STYLES[feedback.type] || STATUS_STYLES.info : null;
   const StatusIcon = statusTone?.Icon || Info;
 
-  let totalUsersAffected = 0;
-  let mergeCount = 0;
-  if (previewMode === "bulk_rename") {
-    for (let i = 0; i < previewItems.length; i += 1) {
-      totalUsersAffected += Number(previewItems[i].affected_users || 0);
-      if (previewItems[i].action_type === "GABUNG") {
-        mergeCount += 1;
-      }
-    }
-  }
+  const maxBulkSizeMb = MAX_BULK_MAPPING_FILE_BYTES / (1024 * 1024);
+  const maxBulkSizeLabel = Number.isInteger(maxBulkSizeMb)
+    ? `${maxBulkSizeMb} MB`
+    : `${maxBulkSizeMb.toFixed(1)} MB`;
 
   const tabItems = [
     { id: "table", label: "1. Semakan & Suntingan Jadual" },
@@ -1514,13 +1351,13 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
     <section
       ref={sectionRef}
       aria-labelledby={headingId}
-      className="rounded-2xl border border-blue-200/80 bg-white p-5 shadow-xs transition-colors duration-150 dark:border-blue-900/70 dark:bg-slate-900 sm:p-6"
+      className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-xs transition-colors duration-150 dark:border-slate-800 dark:bg-slate-900 sm:p-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex min-w-0 items-start gap-2.5">
           <span
             aria-hidden="true"
-            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300"
+            className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-400"
           >
             <Building2 className="h-4 w-4" strokeWidth={2} />
           </span>
@@ -1528,15 +1365,15 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
             <div className="flex flex-wrap items-center gap-2">
               <h2
                 id={headingId}
-                className="min-w-0 break-words text-sm font-bold text-slate-900 dark:text-slate-100 sm:text-base"
+                className="min-w-0 break-words text-sm font-bold tracking-tight text-slate-900 dark:text-slate-100 sm:text-base"
               >
                 Semakan &amp; Kemaskini Nama Sekolah
               </h2>
-              <span className="inline-flex shrink-0 items-center rounded-full border border-blue-200/80 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-700 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300">
+              <span className="inline-flex shrink-0 items-center rounded-full border border-sky-200/80 bg-sky-50 px-2.5 py-0.5 text-xs font-semibold text-sky-700 dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-400">
                 Super Admin Sahaja
               </span>
             </div>
-            <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            <p className="mt-0.5 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
               Semak senarai lengkap sekolah, audit bilangan akaun pengguna, laksanakan kemaskini pukal/penggabungan sekolah, atau klik nama sekolah untuk tanda dan pindahkan pemilik ID emel secara individu atau pukal.
             </p>
           </div>
@@ -1547,7 +1384,7 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
           aria-expanded={isExpanded}
           aria-controls={panelId}
           onClick={handleTogglePanel}
-          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-blue-300 bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-800 transition-colors duration-150 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] dark:border-blue-800 dark:bg-blue-950/60 dark:text-blue-200 dark:hover:bg-blue-900/60"
+          className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-xl border border-sky-300 bg-sky-50 px-4 py-2 text-xs font-semibold text-sky-800 transition-colors duration-150 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] dark:border-sky-800 dark:bg-sky-950/60 dark:text-sky-300 dark:hover:bg-sky-900/60 dark:focus-visible:ring-sky-400"
         >
           <span>{isExpanded ? "Tutup Utiliti Sekolah" : "Buka Utiliti Sekolah"}</span>
           <ChevronDown
@@ -1562,7 +1399,7 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
       {isExpanded && (
         <div
           id={panelId}
-          className="mt-5 space-y-4 border-t border-slate-100 pt-5 motion-safe:animate-fade-in dark:border-slate-800"
+          className="mt-5 space-y-4 border-t border-slate-200/80 pt-5 motion-safe:animate-fade-in dark:border-slate-800"
         >
           {feedback && feedback.title && statusTone && (
             <div
@@ -1587,10 +1424,13 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
           )}
 
           {isLoading ? (
-            <LoadingAuditBox />
+            <SkeletonTableRows
+              rows={5}
+              label="Memuatkan senarai lengkap sekolah dan statistik pengguna..."
+            />
           ) : (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-slate-50/80 p-3.5 dark:border-slate-700/80 dark:bg-slate-800/55">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/80 p-3.5 dark:border-slate-700/80 dark:bg-slate-800/55">
                 <div className="flex flex-wrap items-center gap-2 text-xs tabular-nums">
                   <span className="inline-flex items-center rounded-full bg-slate-200/85 px-3 py-1 font-semibold text-slate-800 dark:bg-slate-700 dark:text-slate-100">
                     Jumlah: {formatNumber(schools.length)} Sekolah
@@ -1625,9 +1465,9 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                     type="button"
                     disabled={isLoading || isSubmitting}
                     onClick={() => loadSchoolsAudit(true)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
                   >
-                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <RefreshCw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>Segar Semula</span>
                   </button>
 
@@ -1635,9 +1475,9 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                     type="button"
                     disabled={schools.length === 0}
                     onClick={handleCopySchoolsList}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
                   >
-                    <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Copy className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>Salin Senarai</span>
                   </button>
 
@@ -1645,9 +1485,9 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                     type="button"
                     disabled={schools.length === 0}
                     onClick={handleExportSchoolsCsv}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors duration-150 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-700 transition-colors duration-150 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-400 dark:hover:bg-sky-900/60 dark:focus-visible:ring-sky-400"
                   >
-                    <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                    <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     <span>Muat Turun CSV</span>
                   </button>
 
@@ -1656,9 +1496,9 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                       type="button"
                       disabled={isSubmitting}
                       onClick={handleApplyAllDelima}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3 py-1.5 text-xs font-semibold text-teal-800 tabular-nums transition-colors duration-150 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-700/80 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2 text-xs font-semibold text-teal-800 tabular-nums transition-colors duration-150 hover:bg-teal-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-teal-700/80 dark:bg-teal-950/60 dark:text-teal-300 dark:hover:bg-teal-900/60"
                     >
-                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Auto-Isi {formatNumber(delimaSuggestions.length)} Cadangan DELIMa</span>
                     </button>
                   )}
@@ -1668,9 +1508,9 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                       type="button"
                       disabled={isSubmitting}
                       onClick={handlePreviewDeleteAllOrphans}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 tabular-nums transition-colors duration-150 hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/60"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-semibold text-rose-700 tabular-nums transition-colors duration-150 hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-rose-800/80 dark:bg-rose-950/60 dark:text-rose-300 dark:hover:bg-rose-900/60"
                     >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Trash2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Padam {formatNumber(orphanSchools.length)} Sekolah Kosong</span>
                     </button>
                   )}
@@ -1680,7 +1520,7 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
               <div
                 role="tablist"
                 aria-label="Utiliti Pengurusan Sekolah"
-                className="flex flex-wrap gap-2 border-b border-slate-200 pb-3 dark:border-slate-700/80"
+                className="flex w-full min-w-0 items-center gap-2 overflow-x-auto border-b border-slate-200/80 pb-3 snap-x snap-mandatory no-scrollbar dark:border-slate-700/80 sm:flex-wrap"
               >
                 {tabItems.map((tab) => {
                   const isActive = activeTab === tab.id;
@@ -1691,9 +1531,9 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => handleTabChange(tab.id)}
-                      className={`min-h-[44px] rounded-xl px-4 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] ${
+                      className={`inline-flex min-h-[44px] shrink-0 snap-start items-center justify-center whitespace-nowrap rounded-xl px-4 py-2 text-xs font-semibold transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] dark:focus-visible:ring-sky-400 ${
                         isActive
-                          ? "bg-slate-900 text-white shadow-xs dark:bg-slate-100 dark:text-slate-900"
+                          ? "bg-slate-900 text-white shadow-xs dark:bg-slate-100 dark:text-slate-950"
                           : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                       }`}
                     >
@@ -1704,136 +1544,16 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
               </div>
 
               {previewMode && previewItems.length > 0 && (
-                <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/75 p-4 motion-safe:animate-fade-in dark:border-amber-700/80 dark:bg-amber-950/40">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <h3 className="text-xs font-bold text-amber-950 tabular-nums dark:text-amber-100 sm:text-sm">
-                        {previewMode === "delete_orphans"
-                          ? `Pratonton Pengesahan Pemadaman Sekolah Kosong (${formatNumber(previewItems.length)} Sekolah)`
-                          : `Pratonton Impak Kemaskini Pukal (${formatNumber(previewItems.length)} Sekolah)`}
-                      </h3>
-                      <p className="mt-0.5 text-xs text-amber-900 tabular-nums dark:text-amber-200">
-                        {previewMode === "delete_orphans"
-                          ? "Hanya sekolah yang disahkan mempunyai 0 akaun pengguna akan dipadam daripada senarai rasmi."
-                          : `Jumlah akaun pengguna terkesan: ${formatNumber(totalUsersAffected)}${
-                              mergeCount > 0
-                                ? ` (Termasuk ${formatNumber(mergeCount)} penggabungan ke nama sekolah sedia ada)`
-                                : ""
-                            }`}
-                      </p>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => {
-                        setPreviewItems([]);
-                        setPreviewMode("");
-                      }}
-                      className="inline-flex min-h-[38px] shrink-0 items-center gap-1 rounded-lg border border-amber-300 bg-white px-3 py-1 text-xs font-semibold text-amber-900 transition-colors duration-150 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-900/50"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Tutup Pratonton</span>
-                    </button>
-                  </div>
-
-                  <div className="custom-scrollbar max-h-64 overflow-auto rounded-lg border border-amber-200 bg-white dark:border-amber-800/80 dark:bg-slate-900">
-                    <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-700/80">
-                      <thead className="bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        <tr>
-                          <th scope="col" className="px-3 py-2 font-semibold">
-                            Bil.
-                          </th>
-                          <th scope="col" className="px-3 py-2 font-semibold">
-                            {previewMode === "delete_orphans"
-                              ? "Nama Sekolah Akan Dipadam"
-                              : "Nama Sekolah Asal"}
-                          </th>
-                          {previewMode === "delete_orphans" ? (
-                            <th scope="col" className="px-3 py-2 font-semibold">
-                              Jumlah Pengguna
-                            </th>
-                          ) : (
-                            <>
-                              <th scope="col" className="px-3 py-2 font-semibold">
-                                Nama Sekolah Baharu
-                              </th>
-                              <th scope="col" className="px-3 py-2 font-semibold">
-                                Operasi
-                              </th>
-                              <th scope="col" className="px-3 py-2 font-semibold">
-                                Akaun Terkesan
-                              </th>
-                            </>
-                          )}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {previewItems.map((item, index) => (
-                          <tr key={`${item.nama_lama}-${index}`}>
-                            <td className="px-3 py-2 font-mono text-slate-500 tabular-nums dark:text-slate-400">
-                              {index + 1}
-                            </td>
-                            <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-100">
-                              {item.nama_lama}
-                            </td>
-                            {previewMode === "delete_orphans" ? (
-                              <td className="px-3 py-2 font-mono text-slate-600 tabular-nums dark:text-slate-300">
-                                0
-                              </td>
-                            ) : (
-                              <>
-                                <td className="px-3 py-2 font-semibold text-blue-800 dark:text-blue-300">
-                                  {item.nama_baharu}
-                                </td>
-                                <td className="px-3 py-2">
-                                  <span
-                                    className={`inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold ${
-                                      item.action_type === "GABUNG"
-                                        ? "bg-purple-50 text-purple-700 dark:bg-purple-950/70 dark:text-purple-300"
-                                        : "bg-blue-50 text-blue-700 dark:bg-blue-950/70 dark:text-blue-300"
-                                    }`}
-                                  >
-                                    {item.action_type === "GABUNG"
-                                      ? "GABUNG KE SEDIA ADA"
-                                      : "TUKAR NAMA"}
-                                  </span>
-                                </td>
-                                <td className="px-3 py-2 font-mono font-semibold text-slate-700 tabular-nums dark:text-slate-200">
-                                  {formatNumber(item.affected_users)}
-                                </td>
-                              </>
-                            )}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={handleConfirmPreview}
-                      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-1 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
-                        previewMode === "delete_orphans"
-                          ? "bg-red-600 hover:bg-red-700 focus-visible:ring-red-500 dark:bg-red-600 dark:hover:bg-red-500"
-                          : "bg-emerald-600 hover:bg-emerald-700 focus-visible:ring-emerald-500 dark:bg-emerald-600 dark:hover:bg-emerald-500"
-                      }`}
-                    >
-                      {isSubmitting && (
-                        <Loader2 className="h-4 w-4 motion-safe:animate-spin" aria-hidden="true" />
-                      )}
-                      <span>
-                        {isSubmitting
-                          ? "Sedang Memproses..."
-                          : previewMode === "delete_orphans"
-                            ? "Sahkan & Padam Sekolah Kosong"
-                            : "Sahkan & Laksanakan Kemaskini Pukal"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
+                <SchoolPreviewPanel
+                  previewMode={previewMode}
+                  previewItems={previewItems}
+                  isSubmitting={isSubmitting}
+                  onClose={() => {
+                    setPreviewItems([]);
+                    setPreviewMode("");
+                  }}
+                  onConfirm={handleConfirmPreview}
+                />
               )}
 
               {activeTab === "table" && (
@@ -1863,9 +1583,17 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
               )}
 
               {activeTab === "bulk" && (
-                <div className="space-y-4 rounded-xl border border-slate-200/90 bg-slate-50/75 p-4 dark:border-slate-700/80 dark:bg-slate-800/50">
+                <div className="space-y-4 rounded-xl border border-slate-200/80 bg-slate-50/75 p-4 dark:border-slate-700/80 dark:bg-slate-800/50">
                   <p className="text-xs leading-relaxed text-slate-700 dark:text-slate-300">
-                    Masukkan pasangan pemetaan dua lajur dipisahkan koma (nama_lama,nama_baharu) satu baris bagi setiap sekolah, atau muat naik fail .csv pemetaan. Jika nama_baharu sudah wujud dalam pangkalan data, semua pengguna sekolah lama akan digabungkan ke sekolah sedia ada tersebut.
+                    Masukkan pasangan pemetaan dua lajur dipisahkan koma (nama_lama,nama_baharu) satu baris bagi setiap sekolah, atau muat naik fail{" "}
+                    <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">
+                      .csv
+                    </span>{" "}
+                    pemetaan (had maksimum{" "}
+                    <span className="font-mono font-semibold tabular-nums text-slate-900 dark:text-slate-100">
+                      {maxBulkSizeLabel}
+                    </span>
+                    ). Jika nama_baharu sudah wujud dalam pangkalan data, semua pengguna sekolah lama akan digabungkan ke sekolah sedia ada tersebut.
                   </p>
 
                   <div>
@@ -1879,7 +1607,7 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                       accept=".csv,text/csv"
                       disabled={isSubmitting}
                       onChange={handleBulkFileChange}
-                      className="block min-h-[44px] w-full rounded-xl border border-slate-300 bg-white p-1.5 text-xs text-slate-700 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      className="block min-h-[44px] w-full rounded-xl border border-slate-300 bg-white p-1.5 text-xs text-slate-700 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:focus-visible:ring-sky-400"
                     />
                   </div>
 
@@ -1894,7 +1622,7 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                       value={bulkTextValue}
                       onChange={(event) => setBulkTextValue(event.target.value)}
                       placeholder={"nama_lama,nama_baharu\nSK CONTOH LAMA,SK CONTOH BAHARU\nSMK EJAAN SALAH,SMK EJAAN RASMI"}
-                      className="w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-xs text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400"
+                      className="w-full rounded-xl border border-slate-300 bg-white p-3 font-mono text-base text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/25 sm:text-xs"
                     />
                   </div>
 
@@ -1907,9 +1635,9 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                         setPreviewItems([]);
                         setPreviewMode("");
                       }}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                      <RotateCcw className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Kosongkan Teks</span>
                     </button>
 
@@ -1917,9 +1645,9 @@ export const SchoolManagerPanel = forwardRef(function SchoolManagerPanel(
                       type="button"
                       disabled={isSubmitting}
                       onClick={handleValidateBulkMappings}
-                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-blue-600 px-5 py-2 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-blue-600 dark:hover:bg-blue-500"
+                      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-700 px-5 py-2 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-1 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 dark:bg-sky-400 dark:text-slate-950 dark:hover:bg-sky-300 dark:focus-visible:ring-sky-400 dark:focus-visible:ring-offset-slate-900"
                     >
-                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                       <span>Sahkan &amp; Pratonton Pemetaan</span>
                     </button>
                   </div>

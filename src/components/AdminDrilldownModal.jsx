@@ -4,8 +4,10 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRightLeft,
+  Building2,
   Info,
   Search,
+  Users,
   X
 } from "lucide-react";
 import { envReady, getSupabase, verifySuperAdminServer } from "../lib/config";
@@ -17,10 +19,12 @@ import {
   maskNoKp
 } from "../lib/formatters";
 import { DialogModal } from "./DialogModal";
+import { EmptyState } from "./EmptyState";
+import { SkeletonTableRows } from "./Skeleton";
 
 const FEEDBACK_TONES = Object.freeze({
   info: {
-    box: "border-blue-200 bg-blue-50/90 text-blue-900 dark:border-blue-800/80 dark:bg-blue-950/50 dark:text-blue-200",
+    box: "border-sky-200/90 bg-sky-50/90 text-sky-900 dark:border-sky-800/80 dark:bg-sky-950/50 dark:text-sky-200",
     Icon: Info
   },
   warning: {
@@ -28,33 +32,12 @@ const FEEDBACK_TONES = Object.freeze({
     Icon: AlertTriangle
   },
   error: {
-    box: "border-red-200 bg-red-50/90 text-red-900 dark:border-red-800/80 dark:bg-red-950/50 dark:text-red-200",
+    box: "border-rose-200 bg-rose-50/90 text-rose-900 dark:border-rose-800/80 dark:bg-rose-950/50 dark:text-rose-200",
     Icon: AlertCircle
   }
 });
 
-function DrilldownSkeleton({ label }) {
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-700/80 dark:bg-slate-800/40"
-    >
-      <div className="flex items-center justify-center gap-2.5 py-2 text-xs font-medium text-slate-600 dark:text-slate-300 sm:text-sm">
-        <span
-          aria-hidden="true"
-          className="h-4 w-4 shrink-0 rounded-full border-2 border-blue-600 border-t-transparent motion-safe:animate-spin dark:border-blue-400 dark:border-t-transparent"
-        />
-        <span>{label}</span>
-      </div>
-      <div aria-hidden="true" className="space-y-2.5">
-        <div className="h-10 w-full rounded-lg bg-slate-200/75 motion-safe:skeleton-shimmer dark:bg-slate-700/60" />
-        <div className="h-10 w-full rounded-lg bg-slate-200/65 motion-safe:skeleton-shimmer dark:bg-slate-700/50" />
-        <div className="h-10 w-full rounded-lg bg-slate-200/55 motion-safe:skeleton-shimmer dark:bg-slate-700/40" />
-      </div>
-    </div>
-  );
-}
+
 
 export function AdminDrilldownModal({
   open = false,
@@ -425,7 +408,7 @@ export function AdminDrilldownModal({
     <button
       type="button"
       onClick={handleBackToSchools}
-      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+      className="inline-flex min-h-[44px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors duration-150 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:focus-visible:ring-sky-400"
     >
       <ArrowLeft className="h-4 w-4 shrink-0" aria-hidden="true" />
       <span>Senarai Sekolah</span>
@@ -435,7 +418,7 @@ export function AdminDrilldownModal({
   const subheaderContent = (
     <div className="space-y-3">
       {isSchoolsView && activeScope && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200/90 bg-blue-50/75 px-3.5 py-2 text-xs text-blue-900 dark:border-blue-800/80 dark:bg-blue-950/50 dark:text-blue-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/80 bg-sky-50/75 px-3.5 py-2 text-xs text-sky-900 dark:border-sky-800/80 dark:bg-sky-950/45 dark:text-sky-200">
           <span className="min-w-0 break-words font-medium">
             Tapisan skop sekolah aktif:{" "}
             <strong className="font-semibold">{activeScope}</strong>
@@ -443,7 +426,7 @@ export function AdminDrilldownModal({
           <button
             type="button"
             onClick={handleShowAllSchools}
-            className="min-h-[36px] shrink-0 rounded-lg border border-blue-300 bg-white px-3 py-1 text-xs font-semibold text-blue-800 transition-colors duration-150 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] dark:border-blue-700 dark:bg-slate-900 dark:text-blue-200 dark:hover:bg-blue-900/60"
+            className="inline-flex min-h-[44px] shrink-0 items-center justify-center rounded-xl border border-sky-300 bg-white px-3.5 py-2 text-xs font-semibold text-sky-800 transition-colors duration-150 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] dark:border-sky-700 dark:bg-slate-900 dark:text-sky-300 dark:hover:bg-sky-950/60 dark:focus-visible:ring-sky-400"
           >
             Papar Semua Sekolah
           </button>
@@ -467,7 +450,7 @@ export function AdminDrilldownModal({
             value={searchQuery}
             onChange={(event) => setSearchQuery(event.target.value)}
             placeholder={searchPlaceholder}
-            className={`min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 text-base text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400 sm:text-sm ${
+            className={`min-h-[44px] w-full rounded-xl border border-slate-300 bg-white py-2 pl-10 text-base text-slate-900 placeholder:text-slate-400 transition-colors duration-150 focus:border-sky-700 focus:outline-none focus:ring-2 focus:ring-sky-700/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:ring-sky-400/25 sm:text-sm ${
               searchQuery ? "pr-11" : "pr-3.5"
             }`}
           />
@@ -479,14 +462,14 @@ export function AdminDrilldownModal({
                 searchInputRef.current?.focus();
               }}
               aria-label="Kosongkan carian"
-              className="absolute top-1/2 right-0 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-r-xl text-slate-400 transition-colors duration-150 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-400 dark:hover:text-slate-100"
+              className="absolute top-1/2 right-0 flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-r-xl text-slate-400 transition-colors duration-150 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 dark:text-slate-400 dark:hover:text-slate-100 dark:focus-visible:ring-sky-400"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <span className="inline-flex shrink-0 items-center self-start rounded-full border border-blue-200/80 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700 tabular-nums dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300 sm:self-center">
+        <span className="inline-flex shrink-0 items-center self-start rounded-full border border-sky-200/80 bg-sky-50 px-3 py-1 text-xs font-semibold text-sky-700 tabular-nums dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-400 sm:self-center">
           {countLabel}
         </span>
       </div>
@@ -522,16 +505,34 @@ export function AdminDrilldownModal({
       )}
 
       {isLoading ? (
-        <DrilldownSkeleton label={loadingLabel} />
+        <SkeletonTableRows rows={4} label={loadingLabel} />
       ) : isSchoolsView ? (
         filteredSchools.length === 0 ? (
-          <div className="rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-8 text-center text-xs font-medium text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/50 dark:text-slate-300 sm:text-sm">
-            {schoolsData.length === 0
-              ? `Tiada sekolah ditemui bagi kategori ${statusLabel}.`
-              : "Tiada nama sekolah sepadan dengan kata kunci carian anda."}
-          </div>
+          schoolsData.length === 0 ? (
+            <EmptyState
+              icon={Building2}
+              title={`Tiada sekolah bagi kategori ${statusLabel}`}
+              description="Tiada rekod sekolah ditemui buat masa ini."
+              tone="neutral"
+              compact
+            />
+          ) : (
+            <EmptyState
+              icon={Search}
+              title="Tiada sekolah sepadan ditemui"
+              description="Tiada nama sekolah sepadan dengan kata kunci carian anda."
+              actionLabel="Kosongkan Carian"
+              actionIcon={X}
+              onAction={() => {
+                setSearchQuery("");
+                searchInputRef.current?.focus();
+              }}
+              tone="accent"
+              compact
+            />
+          )
         ) : (
-          <div className="overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-700/80">
+          <div className="custom-scrollbar overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-700/80">
             <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-700/80 sm:text-sm">
               <thead className="bg-slate-50 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
                 <tr>
@@ -562,7 +563,7 @@ export function AdminDrilldownModal({
                     <tr
                       key={`${schoolName}-${index}`}
                       onClick={() => loadSchoolUsers(schoolName, targetStatus, true)}
-                      className="cursor-pointer transition-colors duration-150 hover:bg-blue-50/60 dark:hover:bg-blue-950/35"
+                      className="cursor-pointer transition-colors duration-150 hover:bg-sky-50/60 dark:hover:bg-sky-950/35"
                     >
                       <td className="whitespace-nowrap px-3.5 py-3 font-mono text-slate-500 tabular-nums dark:text-slate-400">
                         {index + 1}
@@ -573,7 +574,7 @@ export function AdminDrilldownModal({
                       <td className="whitespace-nowrap px-3.5 py-3 text-right font-mono text-indigo-700 tabular-nums dark:text-indigo-300">
                         {formatNumber(item?.guru_terlibat)}
                       </td>
-                      <td className="whitespace-nowrap px-3.5 py-3 text-right font-mono text-sky-700 tabular-nums dark:text-sky-300">
+                      <td className="whitespace-nowrap px-3.5 py-3 text-right font-mono text-sky-700 tabular-nums dark:text-sky-400">
                         {formatNumber(item?.pelajar_terlibat)}
                       </td>
                       <td className="whitespace-nowrap px-3.5 py-3 text-right">
@@ -594,7 +595,7 @@ export function AdminDrilldownModal({
                             event.stopPropagation();
                             loadSchoolUsers(schoolName, targetStatus, true);
                           }}
-                          className="min-h-[44px] rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors duration-150 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors duration-150 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-400 dark:hover:bg-sky-900/60 dark:focus-visible:ring-sky-400"
                         >
                           Lihat Senarai ID
                         </button>
@@ -609,14 +610,14 @@ export function AdminDrilldownModal({
       ) : (
         <div className="space-y-3">
           {selectedSchool && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200/90 bg-blue-50/75 px-3.5 py-2.5 text-xs text-blue-900 dark:border-blue-800/80 dark:bg-blue-950/45 dark:text-blue-200">
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200/80 bg-sky-50/75 px-3.5 py-2.5 text-xs text-sky-900 dark:border-sky-800/80 dark:bg-sky-950/45 dark:text-sky-200">
               <span className="font-medium">
                 Perlu pindahkan ramai pemilik ID bagi sekolah ini secara serentak?
               </span>
               <button
                 type="button"
                 onClick={handleBulkTransferSchool}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] dark:bg-blue-600 dark:hover:bg-blue-500"
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl bg-sky-700 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-colors duration-150 hover:bg-sky-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] dark:bg-sky-400 dark:text-slate-950 dark:hover:bg-sky-300 dark:focus-visible:ring-sky-400"
               >
                 <ArrowRightLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                 <span>Urus / Pindah Pukal ID Sekolah Ini</span>
@@ -625,13 +626,31 @@ export function AdminDrilldownModal({
           )}
 
           {filteredUsers.length === 0 ? (
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-8 text-center text-xs font-medium text-slate-600 dark:border-slate-700/80 dark:bg-slate-800/50 dark:text-slate-300 sm:text-sm">
-              {usersData.length === 0
-                ? "Tiada rekod ID pengguna ditemui bagi sekolah dan status ini."
-                : "Tiada rekod ID pengguna sepadan dengan carian anda."}
-            </div>
+            usersData.length === 0 ? (
+              <EmptyState
+                icon={Users}
+                title="Tiada rekod ID pengguna ditemui"
+                description="Tiada rekod ID pengguna ditemui bagi sekolah dan status ini."
+                tone="neutral"
+                compact
+              />
+            ) : (
+              <EmptyState
+                icon={Search}
+                title="Tiada rekod ID sepadan ditemui"
+                description="Tiada rekod ID pengguna sepadan dengan kata kunci carian anda."
+                actionLabel="Kosongkan Carian"
+                actionIcon={X}
+                onAction={() => {
+                  setSearchQuery("");
+                  searchInputRef.current?.focus();
+                }}
+                tone="accent"
+                compact
+              />
+            )
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-700/80">
+            <div className="custom-scrollbar overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-700/80">
               <table className="min-w-full divide-y divide-slate-200 text-left text-xs dark:divide-slate-700/80 sm:text-sm">
                 <thead className="bg-slate-50 text-slate-600 dark:bg-slate-800/80 dark:text-slate-300">
                   <tr>
@@ -689,7 +708,7 @@ export function AdminDrilldownModal({
                           {maskNoKp(rec?.no_kp)}
                         </td>
                         <td className="min-w-[190px] px-3.5 py-3">
-                          <p className="break-all font-mono text-xs font-semibold text-blue-700 dark:text-blue-400">
+                          <p className="break-all font-mono text-xs font-semibold text-sky-700 dark:text-sky-400">
                             {fullEmail}
                           </p>
                           <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -729,7 +748,7 @@ export function AdminDrilldownModal({
                             className={`inline-flex items-center rounded-md px-2 py-0.5 text-xs font-semibold ${
                               isGuru
                                 ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
-                                : "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300"
+                                : "bg-sky-50 text-sky-700 dark:bg-sky-950/70 dark:text-sky-400"
                             }`}
                           >
                             {roleVal}
@@ -750,7 +769,7 @@ export function AdminDrilldownModal({
                           <button
                             type="button"
                             onClick={() => handleEditUserSchool(rec)}
-                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 transition-colors duration-150 hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 active:scale-[0.98] dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3 py-1.5 text-xs font-semibold text-sky-700 transition-colors duration-150 hover:bg-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 motion-safe:active:scale-[0.98] dark:border-sky-800/80 dark:bg-sky-950/60 dark:text-sky-400 dark:hover:bg-sky-900/60 dark:focus-visible:ring-sky-400"
                           >
                             <ArrowRightLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                             <span>Tukar Sekolah</span>
